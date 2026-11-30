@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8"/>
+        <meta content="width=device-width,initial-scale=1" name="viewport"/>
+        <title>180° PSA | Sensitivity Calculator</title>
+        <link href="style.css" rel="stylesheet"/>
+    </head>
+    <body>
+        <main>
+            <header>
+                <div class="eyebrow">
+                    MOUSE SENSITIVITY TOOL / V0.5 (EXPERIMENTAL)
+                </div>
+                <h1>180° PSA<span>.</span></h1>
+                <p class="sub">Sensitivities, made easy</p>
+            </header>
+
+            <section class="panel formatPanel">
+                <h2>Game &amp; display format</h2>
+                <div class="fields formatFields">
+                    <label>
+                        Game
+                        <select id="game">
+                            <option value="valorant">Valorant</option>
+                            <option value="overwatch">Overwatch 2</option>
+                            <option value="cs2">Counter-Strike 2</option>
+                            <option value="apex">Apex Legends</option>
+                            <option value="siege">Rainbow Six Siege</option>
+                            <option value="rivals">Marvel Rivals</option>
+                            <option value="fortnite">Fortnite</option>
+                            <option value="cod">Call of Duty</option>
+                            <option value="rematch">Rematch</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                    </label>
+                    <label hidden="" id="decimalsField">
+                        Decimal places
+                        <select id="decimals">
+                            <option value="0">0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option selected="" value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="auto">Automatic (up to 10 significant digits)</option>
+                        </select>
+                    </label>
+                    <label hidden="" id="unitField">
+                        Display unit
+                        <select id="unit">
+                            <option value="number">Number</option>
+                            <option value="percent">Percentage (%)</option>
+                        </select>
+                    </label>
+                </div>
+                <p aria-live="polite" class="muted" id="formatExample"></p>
+                <p class="muted">
+                    Display only. Changing this setting does not convert sensitivity between games or
+                    change the calculation. Enter percentage values as shown in-game (e.g. 3.05 for
+                    3.05%).
+                </p>
+            </section>
+
+            <section class="panel" id="setup">
+                <h2>01 / Set your baseline</h2>
+                <p>
+                    In your game, find the sensitivity that lets you turn 180° in one comfortable mouse
+                    movement. Keep DPI and other mouse settings unchanged throughout the test.
+                </p>
+                <form id="setupForm">
+                    <div class="fields baselineFields">
+                        <label>
+                            <span id="baseLabel">180° in-game sensitivity</span>
+                            <input id="base" max="1000000000000" min="0.000000000001" placeholder="0.28" required="" step="any" type="number"/>
+                        </label>
+                        <label>
+                            Measured 180° distance in cm (optional)
+                            <input id="distance" max="10000" min="0.01" placeholder="20" step="any" type="number"/>
+                        </label>
+                    </div>
+                    <label>
+                        Calculation mode
+                        <select id="mode">
+                            <option value="classic">Classic 180° PSA (7 comparisons)</option>
+                            <option value="adaptive">Adaptive PSA (Experimental)</option>
+                        </select>
+                    </label>
+                    <p class="muted" id="modeInfo">Uses your original seven-round multiplier schedule.</p>
+                    <button class="primary" type="submit">Start comparison</button>
+                    <p id="error" role="alert"></p>
+                </form>
+            </section>
+
+            <section class="panel" hidden="" id="test">
+                <div class="split">
+                    <h2 id="round"></h2>
+                    <span class="tag" id="modeTag"></span>
+                </div>
+                <div class="progress">
+                    <div id="bar">
+                    </div>
+                </div>
+                <p id="testInstructions">
+                    Test both settings using the same aiming tasks, then choose whichever you prefer.
+                    Alternate which one you test first.
+                </p>
+                <div class="choices">
+                    <button class="choice" id="low">
+                        <span>LOWER</span>
+                        <strong id="lowValue"></strong>
+                        <small id="lowCm"></small>
+                    </button>
+                    <div class="center">
+                        <span>BASE</span>
+                        <strong id="midValue"></strong>
+                        <small id="midCm"></small>
+                    </div>
+                    <button class="choice" id="high">
+                        <span>UPPER</span>
+                        <strong id="highValue"></strong>
+                        <small id="highCm"></small>
+                    </button>
+                </div>
+                <p class="muted">Copy a test value into your game before selecting your preference.</p>
+                <p class="warning" hidden="" id="precisionWarning"></p>
+                <p class="warning" hidden="" id="warning"></p>
+                <div class="actions">
+                    <button id="tie">No clear preference</button>
+                    <button id="retest">Retest</button>
+                    <button id="undo">Undo</button>
+                    <button id="restart">Restart</button>
+                </div>
+                <p aria-live="polite" id="status"></p>
+            </section>
+
+            <section class="panel" hidden="" id="result">
+                <div class="eyebrow">
+                    RESULT / ESTIMATE
+                </div>
+                <h2>Recommended sensitivity</h2>
+                <div class="resultValue" id="resultValue">
+                </div>
+                <p id="resultCm"></p>
+                <p id="reason"></p>
+                <p class="warning" hidden="" id="resultPrecisionWarning"></p>
+                <p class="warning" hidden="" id="resultWarning"></p>
+                <h3>Validate your result</h3>
+                <p>
+                    Try the recommendation and its ±5% alternatives in comparable tasks. Use the one that
+                    works best for you over multiple sessions, rather than judging by a single score.
+                </p>
+                <div class="validation" id="validation">
+                </div>
+                <div class="actions">
+                    <button class="primary" id="copy">Copy recommendation</button>
+                    <button id="resultUndo">Undo last choice</button>
+                    <button id="again">Start again</button>
+                </div>
+                <p aria-live="polite" id="copyStatus"></p>
+            </section>
+
+            <section class="panel" hidden="" id="historyPanel">
+                <h2>Comparison history</h2>
+                <div class="tableWrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Round</th>
+                                <th>Lower</th>
+                                <th>Base</th>
+                                <th>Upper</th>
+                                <th>Preference</th>
+                                <th>Next base</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel guide">
+                <h2>How it works</h2>
+                <details open="">
+                    <summary>Quick tutorial</summary>
+                    <p>
+                        Use a comfortable 180° turn to find your baseline. Test lower and higher settings
+                        in the same tasks (tracking, target switching, flicks or movement as relevant).
+                        Choose the setting you prefer. Repeat until the calculator provides an estimate,
+                        then validate it in your game.
+                    </p>
+                </details>
+                <details>
+                    <summary>Advanced tutorial &amp; formulas</summary>
+                    <p>
+                        Classic mode compares B(1−s) with B(1+s), where B is the current base and s is
+                        the round's spread: 50%, 50%, 40%, 30%, 20%, 10%, 5%. The next base is the
+                        arithmetic mean of B and the chosen option. After seven choices, the next base is
+                        the estimate. Values are not rounded between rounds. The selected game format
+                        affects display and copied recommendations only; cm/360 estimates use the
+                        unrounded values.
+                    </p>
+                    <p>
+                        Experimental adaptive mode starts at 50% spread, retains that spread when choices
+                        agree, and halves it on a reversal or a tie. A tie keeps the base unchanged. It
+                        stops at a spread of 3.125%, a search boundary, or 14 comparisons, whichever
+                        comes first. Adaptive mode limits test candidates to 0.5–2 times the original
+                        sensitivity (90°–360° per original calibration movement) and stops within 1% of a
+                        boundary when the player chooses toward it. This is an experimental design
+                        choice, not a universal limit on good sensitivities. Classic mode has no such cap
+                        and displays a warning outside that range.
+                    </p>
+                    <p>
+                        When a physical 180° distance D is entered, the estimated cm/360 for candidate S
+                        is 2D × initial sensitivity / S. This assumes linear, proportional sensitivity
+                        and unchanged DPI, input scaling and acceleration settings. The tool does not
+                        automatically convert game-specific numerical settings.
+                    </p>
+                    <p>
+                        Neither algorithm is experimentally validated as a way to find a universal
+                        optimum. Preference, familiarity, fatigue, game settings and test consistency all
+                        influence the result.
+                    </p>
+                </details>
+            </section>
+
+            <footer>180° PSA · Experimental, game-independent sensitivity approximation</footer>
+        </main>
+        <script src="engine.js"></script>
+        <script src="format.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>
