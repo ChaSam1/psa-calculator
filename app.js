@@ -17,7 +17,9 @@ function updateFormat() {
     $('formatExample').textContent = `Example: ${fmt(3.05678)}`;
     $('baseLabel').textContent = '180° in-game sensitivity' + (display.percent ? ' (%)' : '');
     $('base').placeholder = PSAFormat.numeric(display.percent ? 3.05 : .28, display);
-    if (state)
+    if (AdaptiveUI.active())
+        AdaptiveUI.render();
+    else if (state)
         render();
 }
 for (const id of ['game', 'decimals', 'unit'])
@@ -94,13 +96,22 @@ function render() {
 }
 $('mode').onchange = () => {
     $('modeInfo').textContent = $('mode').value === 'classic'
-        ? 'Uses your original seven-round multiplier schedule.'
-        : 'Experimental: narrows on reversals or ties; limits test settings to 90°–360° per original calibration movement.';
+        ? 'The original version of the modified PSA method created by ChaSam, using a 180° baseline instead of the traditional 360° baseline.'
+        : $('mode').value === 'advanced'
+            ? 'An expanded version of Adaptive PSA for players who want a more detailed sensitivity assessment using subjective evaluations and optional objective performance data.'
+            : 'An experimental evolution of ChaSam’s modified PSA method, designed to improve consistency and reduce extreme results.';
+    AdvancedUI.setupVisible($('mode').value === 'advanced');
 };
 $('setupForm').onsubmit = e => {
     e.preventDefault();
     try {
-        state = PSA.create(Number($('base').value), $('mode').value);
+        if ($('mode').value !== 'classic') {
+            const advanced = $('mode').value === 'advanced' ? AdvancedUI.readSetup() : null;
+            AdaptiveUI.start(Number($('base').value), $('distance').value ? Number($('distance').value) : null, advanced);
+            $('error').textContent = '';
+            return;
+        }
+        state = PSA.create(Number($('base').value), 'classic');
         distance = $('distance').value ? Number($('distance').value) : null;
         $('error').textContent = '';
         $('status').textContent = '';

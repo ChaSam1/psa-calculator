@@ -308,3 +308,96 @@ footer {
         grid-template-columns: 1fr;
     }
 }
+
+/* Standard Adaptive PSA */
+.adaptivePair, .adaptivePreferences {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.adaptivePair span, .adaptivePair small {
+    display: block;
+    color: var(--muted);
+}
+
+.adaptivePair strong {
+    display: block;
+    color: var(--accent);
+    font-size: clamp(24px, 5vw, 42px);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.adaptiveActions {
+    margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+    .adaptivePreferences {
+        gap: 8px;
+    }
+
+    .adaptivePreferences button {
+        padding: 10px 6px;
+        font-size: 14px;
+    }
+}
+
+/* Advanced Adaptive PSA */
+.checkLine {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.checkLine input {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 4px 0 0;
+    accent-color: var(--accent);
+}
+
+.advancedRatings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.advancedFieldset {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    min-width: 0;
+    margin: 12px 0;
+    padding: 14px;
+}
+
+.advancedFieldset legend {
+    padding: 0 6px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.advancedScenario {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+}
+
+#advancedError {
+    color: var(--warn);
+}
+
+@media (max-width: 620px) {
+    .advancedScenario {
+        grid-template-columns: 1fr;
+        gap: 0;
+        margin-bottom: 16px;
+    }
+
+    .advancedFieldset {
+        padding: 8px;
+    }
+}

@@ -10,7 +10,7 @@
         <main>
             <header>
                 <div class="eyebrow">
-                    MOUSE SENSITIVITY TOOL / V0.5 (EXPERIMENTAL)
+                    MOUSE SENSITIVITY TOOL / V0.7 (EXPERIMENTAL)
                 </div>
                 <h1>180° PSA<span>.</span></h1>
                 <p class="sub">Sensitivities, made easy</p>
@@ -60,7 +60,7 @@
                 <p aria-live="polite" class="muted" id="formatExample"></p>
                 <p class="muted">
                     Display only. Changing this setting does not convert sensitivity between games or
-                    change the calculation. Enter percentage values as shown in-game (e.g. 3.05 for
+                    change the internal calculation. Adaptive checks whether displayed values are distinct. Enter percentage values as shown in-game (e.g. 3.05 for
                     3.05%).
                 </p>
             </section>
@@ -87,9 +87,30 @@
                         <select id="mode">
                             <option value="classic">Classic 180° PSA (7 comparisons)</option>
                             <option value="adaptive">Adaptive PSA (Experimental)</option>
+                            <option value="advanced">Advanced Adaptive PSA (Experimental)</option>
                         </select>
                     </label>
-                    <p class="muted" id="modeInfo">Uses your original seven-round multiplier schedule.</p>
+                    <p class="muted" id="modeInfo">The original version of the modified PSA method created by ChaSam, using a 180° baseline instead of the traditional 360° baseline.</p>
+                    <div id="advancedSetup" hidden>
+                        <h3>Advanced testing setup</h3>
+                        <p class="muted">Rate performance and comfort after each comparison. Objective measurements are optional; no aim trainer is required.</p>
+                        <label class="checkLine">
+                            <input type="checkbox" id="advancedObjective"/> Include objective performance measurements
+                        </label>
+                        <div id="advancedScenarioSetup" hidden>
+                            <p class="muted">Choose repeatable scenarios before starting. Record three runs per sensitivity in each scenario using identical tasks and settings.</p>
+                            <div id="advancedScenarios"></div>
+                            <button type="button" id="advancedAddScenario">Add scenario</button>
+                        </div>
+                        <details>
+                            <summary>Optional testing context</summary>
+                            <div class="baselineFields fields">
+                                <label>Everyday sensitivity <input type="number" min="0.000000000001" step="any" id="advancedEveryday"/></label>
+                                <label>Mouse DPI <input type="number" min="1" step="1" id="advancedDpi"/></label>
+                            </div>
+                        </details>
+                        <p class="muted">Game formatting and scenario selection stay fixed during Advanced testing. Choose a supported precision before starting. Your data stays in this browser session unless you choose to export and share it.</p>
+                    </div>
                     <button class="primary" type="submit">Start comparison</button>
                     <p id="error" role="alert"></p>
                 </form>
@@ -183,6 +204,112 @@
                 </div>
             </section>
 
+            <section class="panel" hidden id="adaptivePanel">
+                <div class="split">
+                    <h2 id="adaptiveTitle">Adaptive PSA</h2>
+                    <span class="tag">EXPERIMENTAL</span>
+                </div>
+                <p class="muted" id="adaptiveCount"></p>
+                <div class="progress" role="progressbar" aria-label="Comparison budget" aria-valuemin="0" id="adaptiveProgress">
+                    <div id="adaptiveBar"></div>
+                </div>
+
+                <div hidden id="adaptiveComparison">
+                    <p id="adaptiveInstructions"></p>
+                    <div class="adaptivePair">
+                        <div class="center">
+                            <span>TEST A</span>
+                            <strong id="adaptiveA"></strong>
+                            <small id="adaptiveACm"></small>
+                        </div>
+                        <div class="center">
+                            <span>TEST B</span>
+                            <strong id="adaptiveB"></strong>
+                            <small id="adaptiveBCm"></small>
+                        </div>
+                    </div>
+                    <p class="warning" hidden id="adaptivePrecision"></p>
+                    <div id="standardPreferences">
+                        <h3>Which sensitivity worked better overall?</h3>
+                        <div class="adaptivePreferences">
+                            <button data-preference="strong-a">Strongly prefer A</button>
+                            <button data-preference="strong-b">Strongly prefer B</button>
+                            <button data-preference="slight-a">Slightly prefer A</button>
+                            <button data-preference="slight-b">Slightly prefer B</button>
+                            <button data-preference="equal">Both feel equally good</button>
+                            <button data-preference="unsure">Unsure / Retest</button>
+                        </div>
+                        <p class="muted">Choose Unsure if you are still adjusting or cannot judge fairly. It counts as an attempt. You can also keep testing before answering.</p>
+                    </div>
+                    <div id="advancedEvaluation" hidden>
+                        <form id="advancedForm">
+                            <h3>Evaluate both sensitivities</h3>
+                            <p class="muted">Rate typical performance (precision, speed and control) and physical comfort from 1 (very poor) to 10 (excellent). Only submit after testing both candidates.</p>
+                            <div id="advancedRatingFields" class="advancedRatings"></div>
+                            <div id="advancedRunFields"></div>
+                            <label class="checkLine"><input type="checkbox" id="advancedEquivalent"/> Both sensitivities performed equally well and felt equally comfortable.</label>
+                            <p class="muted">An equal overall score is not necessarily evidence of equal performance. If you are unsure, keep testing or record an uncertain attempt.</p>
+                            <div class="actions">
+                                <button type="submit" class="primary" id="advancedSubmit">Submit evaluation</button>
+                                <button type="button" id="advancedUnsure">Unsure / Retest</button>
+                                <button type="button" id="advancedDiscomfort">Stop: physical discomfort</button>
+                            </div>
+                            <p role="alert" id="advancedError"></p>
+                        </form>
+                    </div>
+                    <p class="muted" hidden id="adaptiveFormatLock">Formatting is locked during confirmation so you test the same displayed values.</p>
+                    <button id="adaptiveStop">Finish early</button>
+                </div>
+
+                <div hidden id="adaptiveExpansion">
+                    <h3>Expand the search?</h3>
+                    <p id="adaptiveExpansionText"></p>
+                    <div class="actions">
+                        <button class="primary" id="adaptiveApprove">Test expanded sensitivity</button>
+                        <button id="adaptiveDecline">Keep original boundaries</button>
+                    </div>
+                </div>
+
+                <div hidden id="adaptiveResult">
+                    <h3 id="adaptiveResultTitle">Recommended sensitivity</h3>
+                    <div class="resultValue" id="adaptiveResultValue"></div>
+                    <p id="adaptiveResultCm"></p>
+                    <p id="adaptiveReason"></p>
+                    <p class="warning" hidden id="adaptiveResultWarning"></p>
+                    <p class="muted" id="adaptiveEvidence"></p>
+                    <div class="actions">
+                        <button class="primary" id="adaptiveCopy">Copy recommendation</button>
+                        <button id="adaptiveValidate">Validate result (optional)</button>
+                        <button id="adaptiveKeep">Keep estimate</button>
+                    </div>
+                </div>
+
+                <div class="actions adaptiveActions">
+                    <button id="adaptiveUndo">Undo</button>
+                    <button id="adaptiveRestart">Restart</button>
+                    <button id="advancedExport" hidden>Export session (JSON)</button>
+                </div>
+                <p aria-live="polite" id="adaptiveStatus"></p>
+                <details hidden id="adaptiveHistoryPanel">
+                    <summary>Comparison history</summary>
+                    <div class="tableWrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Phase</th>
+                                    <th>Test A</th>
+                                    <th>Test B</th>
+                                    <th>Preference</th>
+                                    <th>Outcome</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adaptiveHistory"></tbody>
+                        </table>
+                    </div>
+                </details>
+            </section>
+
             <section class="panel guide">
                 <h2>How it works</h2>
                 <details open="">
@@ -190,8 +317,10 @@
                     <p>
                         Use a comfortable 180° turn to find your baseline. Test lower and higher settings
                         in the same tasks (tracking, target switching, flicks or movement as relevant).
-                        Choose the setting you prefer. Repeat until the calculator provides an estimate,
-                        then validate it in your game.
+                        Choose the setting you prefer based on performance, control and comfort. In Adaptive,
+                        test A before B, give both equal practice time, and confirm when asked. If you are
+                        still adjusting, keep testing or select Unsure. Repeat until you receive an estimate,
+                        then optionally validate it in your game.
                     </p>
                 </details>
                 <details>
@@ -205,14 +334,24 @@
                         unrounded values.
                     </p>
                     <p>
-                        Experimental adaptive mode starts at 50% spread, retains that spread when choices
-                        agree, and halves it on a reversal or a tie. A tie keeps the base unchanged. It
-                        stops at a spread of 3.125%, a search boundary, or 14 comparisons, whichever
-                        comes first. Adaptive mode limits test candidates to 0.5–2 times the original
-                        sensitivity (90°–360° per original calibration movement) and stops within 1% of a
-                        boundary when the player chooses toward it. This is an experimental design
-                        choice, not a universal limit on good sensitivities. Classic mode has no such cap
-                        and displays a warning outside that range.
+                        Adaptive PSA compares two settings within a logarithmic search interval, initially
+                        0.5 to 2 times the 180° baseline. The first two accepted adjustments and slight
+                        preferences require confirmation in reversed order. Strong later preferences can
+                        narrow the interval directly. Equal and unsure responses do not force a choice.
+                        The search stops at an interval ratio of 1.10, ten attempts, repeated ambiguity,
+                        or an early stop. Optional validation uses up to four more attempts and only
+                        replaces the estimate with a challenger that wins twice. Expansion beyond the
+                        initial boundaries requires approval. These are experimental rules, not universal
+                        limits. If displayed test values coincide or round to zero, Adaptive blocks feedback
+                        until you change to a supported precision or finish the search.
+                    </p>
+                    <p>
+                        Advanced Adaptive PSA uses the same search with detailed ratings. Objective runs are optional.
+                        Each scenario is normalized independently; typical performance uses median scores. The experimental
+                        weights are 42% objective performance, 18% perceived performance and 40% comfort with objective
+                        measurements, or 60% perceived performance and 40% comfort without them. Incomplete adaptation,
+                        inconsistent runs and conflicting components prompt uncertainty rather than a forced preference.
+                        Stop if testing causes physical discomfort. Export a JSON session to share testing data voluntarily.
                     </p>
                     <p>
                         When a physical 180° distance D is entered, the estimated cm/360 for candidate S
@@ -232,6 +371,10 @@
         </main>
         <script src="engine.js"></script>
         <script src="format.js"></script>
+        <script src="adaptive-engine.js"></script>
+        <script src="advanced-scoring.js"></script>
+        <script src="advanced-ui.js"></script>
+        <script src="adaptive-ui.js"></script>
         <script src="app.js"></script>
     </body>
 </html>

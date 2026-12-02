@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.7 Experimental
+
+- Added Advanced Adaptive PSA as a separate calculation mode with subjective ratings and optional objective metrics.
+- Added up to five named testing scenarios with three runs per candidate, using score, time or accuracy metrics.
+- Integrated the tested hybrid scoring module with the existing adaptive search, confirmation and validation logic.
+- Added adaptation and reliability checks, uncertainty feedback, and an explicit discomfort stop without a recommendation.
+- Added voluntary JSON session export with algorithm configuration, recorded evaluations and results.
+- Added Advanced-specific guidance and browser integration tests.
+- Preserved Classic and standard Adaptive calculation engines and game presets.
+- Session persistence, CSV export and configurable advanced budgets remain planned.
+
+## v0.6 Experimental
+
+- Integrates the redesigned Adaptive engine with six preference responses.
+- Randomized A/B ordering and reversed confirmation, ten search attempts, optional four-attempt validation.
+- Optional boundary expansion, undo, early stop and comparison history.
+- Blocks feedback when displayed test settings are indistinguishable or nonpositive.
+- Preserves Classic PSA and game presets.
+- Credits ChaSam for the 180-degree modification and removes duplicate result messages.
+- Advanced scoring, persistent sessions and exports are still pending.
+
 ## v0.5 Experimental
 
 First experimental public release, based on the v0.2.1 prototype.
