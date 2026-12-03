@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.1 Experimental
+
+- Added local session saving, resume, discard and portable JSON backups for all modes.
+- Preserved Advanced draft ratings, objective runs and undo history across resume.
+- Added version-specific backup validation through engine replay.
+- Added search interval, confirmation and validation summaries.
+- Changed strong component disagreement to require confirmation for directional hybrid scores instead of automatically returning uncertainty. Adaptation, instability and discomfort safeguards remain.
+- Clarified Classic as linear iterative approximation and Adaptive as logarithmic ternary search.
+- Classic and Adaptive search engines, game presets and scoring weights remain unchanged.
+
 ## v0.7 Experimental
 
 - Added Advanced Adaptive PSA as a separate calculation mode with subjective ratings and optional objective metrics.

@@ -93,6 +93,7 @@ function render() {
             return el;
         }));
     }
+    saveSession();
 }
 $('mode').onchange = () => {
     $('modeInfo').textContent = $('mode').value === 'classic'
@@ -105,6 +106,7 @@ $('mode').onchange = () => {
 $('setupForm').onsubmit = e => {
     e.preventDefault();
     try {
+        if (savedSession && !captureSession() && !confirm('Replace your saved session with a new test?')) return;
         if ($('mode').value !== 'classic') {
             const advanced = $('mode').value === 'advanced' ? AdvancedUI.readSetup() : null;
             AdaptiveUI.start(Number($('base').value), $('distance').value ? Number($('distance').value) : null, advanced);
@@ -150,6 +152,7 @@ function restart() {
         return;
     state = null;
     render();
+    clearSavedSession();
 }
 $('restart').onclick = restart;
 $('again').onclick = restart;
@@ -162,4 +165,127 @@ $('copy').onclick = async () => {
         $('copyStatus').textContent = 'Clipboard unavailable. Select and copy the displayed result manually.';
     }
 };
+// Session persistence is separate from the calculation engines.
+let restoring = false;
+let savedSession = null;
+const formatIds = ['game', 'decimals', 'unit'];
+
+function captureSession() {
+    const core = AdaptiveUI.active() ? AdaptiveUI.capture() : state ? { mode: 'classic', state, distance } : null;
+    if (!core) return null;
+    const draft = {};
+    if (core.mode === 'advanced' && ['search', 'validation'].includes(core.state.phase)) {
+        for (const field of $('advancedForm').querySelectorAll('input')) {
+            if (field.id) draft[field.id] = field.type === 'checkbox' ? field.checked : field.value;
+        }
+    }
+    return { schemaVersion: 1, calculatorVersion: PSASession.VERSION, ...core,
+        format: formatIds.map(id => $(id).value), draft, savedAt: new Date().toISOString() };
+}
+
+function saveSession() {
+    if (restoring) return;
+    const payload = captureSession();
+    if (!payload) return;
+    savedSession = payload;
+    $('sessionDownload').hidden = false;
+    $('sessionResume').hidden = true;
+    $('sessionDiscard').hidden = true;
+    try {
+        localStorage.setItem(PSASession.KEY, JSON.stringify(payload));
+        $('sessionStatus').textContent = 'Progress saved on this device.';
+    } catch {
+        $('sessionStatus').textContent = 'Browser storage is unavailable or full. Download a session backup to keep your progress.';
+    }
+}
+
+function clearSavedSession() {
+    savedSession = null;
+    try { localStorage.removeItem(PSASession.KEY); } catch {}
+    $('sessionResume').hidden = true;
+    $('sessionDiscard').hidden = true;
+    $('sessionDownload').hidden = true;
+    $('sessionStatus').textContent = 'Progress is saved locally on this device once a test starts.';
+}
+
+function offerResume(payload) {
+    savedSession = payload;
+    $('sessionResume').hidden = false;
+    $('sessionDiscard').hidden = false;
+    $('sessionDownload').hidden = false;
+    $('sessionStatus').textContent = `Saved ${payload.mode} session found. Resume it or start a new test.`;
+}
+
+function restoreSession(payload) {
+    PSASession.validate(payload, PSA, PSAAdaptive);
+    restoring = true;
+    try {
+        formatIds.forEach((id, i) => { $(id).value = payload.format[i]; });
+        $('mode').value = payload.mode;
+        $('mode').onchange();
+        if (payload.mode === 'advanced') AdvancedUI.restoreSetup(payload.advanced);
+        $('base').value = payload.state.initial;
+        $('distance').value = payload.distance ?? '';
+        updateFormat();
+        if (payload.mode === 'classic') {
+            state = payload.state;
+            distance = payload.distance;
+            render();
+        } else {
+            AdaptiveUI.restore(payload);
+        }
+        if (payload.mode === 'advanced' && payload.draft && ['search', 'validation'].includes(payload.state.phase)) {
+            for (const field of $('advancedForm').querySelectorAll('input')) {
+                const value = payload.draft[field.id];
+                if (field.type === 'checkbox' && typeof value === 'boolean') field.checked = value;
+                else if (field.type === 'number' && typeof value === 'string') field.value = value;
+            }
+        }
+    } finally { restoring = false; }
+    saveSession();
+}
+
+$('sessionResume').onclick = () => {
+    try { restoreSession(savedSession); }
+    catch (error) { $('sessionStatus').textContent = error.message; }
+};
+$('sessionDiscard').onclick = () => {
+    if (confirm('Discard the saved session?')) clearSavedSession();
+};
+$('sessionDownload').onclick = () => {
+    const payload = captureSession() || savedSession;
+    if (!payload) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 4)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'psa-session-backup.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('sessionImport').onclick = () => $('sessionFile').click();
+$('sessionFile').onchange = async () => {
+    const file = $('sessionFile').files[0];
+    $('sessionFile').value = '';
+    if (!file) return;
+    try {
+        if (file.size > PSASession.MAX_BYTES) throw Error('Saved session is too large.');
+        const payload = PSASession.parse(await file.text(), PSA, PSAAdaptive);
+        if ((captureSession() || savedSession) && !confirm('Replace the current saved session with this backup?')) return;
+        // Only replace the current interface after the backup passes validation.
+        if (AdaptiveUI.active()) AdaptiveUI.restart(true);
+        state = null;
+        render();
+        restoreSession(payload);
+    } catch (error) { $('sessionStatus').textContent = `Import failed: ${error.message}`; }
+};
+$('advancedForm').addEventListener('input', saveSession);
+$('advancedForm').addEventListener('change', saveSession);
 updateFormat();
+try {
+    const raw = localStorage.getItem(PSASession.KEY);
+    if (raw) offerResume(PSASession.parse(raw, PSA, PSAAdaptive));
+} catch {
+    $('sessionStatus').textContent = 'No compatible saved session could be restored. You can start a new test or import a backup.';
+}

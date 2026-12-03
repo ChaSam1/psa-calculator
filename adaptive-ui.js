@@ -159,7 +159,22 @@ const AdaptiveUI = (() => {
                 el('adaptiveKeep').hidden = true;
             }
         }
+        if (resultVisible) {
+            const confirmations = session.history.filter(row => row.confirmation).length;
+            const lines = stoppedForDiscomfort ? [] : [
+                `Search interval: ${fmt(result.searchInterval[0])} to ${fmt(result.searchInterval[1])} (not a confidence interval).`,
+                `Search attempts: ${result.searchAttempts}; validation attempts: ${result.validationAttempts}; confirmations: ${confirmations}.`,
+                `Validation: ${phase === 'preliminary' ? 'not started' : result.validationAttempts ? (result.validationReason === 'challengers-complete' || result.validationReason === 'expansion-tested' ? 'completed' : 'ended early or at limit') : 'not performed'}.`,
+                ...(advanced?.everyday ? [`Change from everyday sensitivity: ${((Number(PSAFormat.numeric(result.recommendation, display)) / advanced.everyday - 1) * 100).toFixed(2)}%.`] : [])
+            ];
+            el('adaptiveSummary').replaceChildren(...lines.map(text => {
+                const p = document.createElement('p');
+                p.textContent = text;
+                return p;
+            }));
+        }
         renderHistory();
+        saveSession();
     }
 
     function transition(next, status = '', record = null, discomfort = false) {
@@ -215,8 +230,8 @@ const AdaptiveUI = (() => {
         updateFormat();
     }
 
-    function restart() {
-        if (snapshots.length && !confirm('Start over and clear the current comparison history?')) return;
+    function restart(skipConfirmation = false) {
+        if (skipConfirmation !== true && snapshots.length && !confirm('Start over and clear the current comparison history?')) return;
         session = null;
         advanced = null;
         stoppedForDiscomfort = false;
@@ -226,6 +241,7 @@ const AdaptiveUI = (() => {
         el('adaptivePanel').hidden = true;
         for (const id of formatInputs) el(id).disabled = false;
         el('setup').hidden = false;
+        clearSavedSession();
     }
 
     function expansion(approved) {
@@ -241,7 +257,7 @@ const AdaptiveUI = (() => {
 
     for (const button of buttons) button.onclick = () => choose(button.dataset.preference);
     el('adaptiveUndo').onclick = undo;
-    el('adaptiveRestart').onclick = restart;
+    el('adaptiveRestart').onclick = () => restart();
     el('adaptiveValidate').onclick = () => transition(A.startValidation(session));
     el('adaptiveKeep').onclick = () => transition(A.finish(session), 'Estimate kept.');
     el('adaptiveApprove').onclick = () => expansion(true);
@@ -288,7 +304,7 @@ const AdaptiveUI = (() => {
         if (!advanced || !session) return;
         const payload = {
             schemaVersion: 1,
-            calculatorVersion: '0.7-experimental',
+            calculatorVersion: '0.7.1-experimental',
             algorithmVersion: A.VERSION,
             scoringVersion: PSAAdvanced.VERSION,
             searchConfig: A.CONFIG,
@@ -305,7 +321,25 @@ const AdaptiveUI = (() => {
     }
 
     el('advancedExport').onclick = exportAdvanced;
-    return { active: () => session !== null, start, render, submitAdvanced,
+    function capture() {
+        if (!session) return null;
+        return { mode: advanced ? 'advanced' : 'adaptive', state: session, snapshots, records,
+            distance: measuredDistance, advanced, stoppedForDiscomfort };
+    }
+
+    function restore(payload) {
+        session = payload.state;
+        snapshots = payload.snapshots;
+        records = payload.records;
+        measuredDistance = payload.distance;
+        advanced = payload.advanced;
+        stoppedForDiscomfort = payload.stoppedForDiscomfort;
+        AdvancedUI.clearPair();
+        el('adaptiveStatus').textContent = 'Session restored.';
+        render();
+    }
+
+    return { capture, restore, restart, active: () => session !== null, start, render, submitAdvanced,
         unsureAdvanced: () => { if (advanced) choose('unsure', { skipped: true }, 'Uncertain attempt recorded.'); },
         stopDiscomfort };
 

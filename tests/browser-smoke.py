@@ -5,7 +5,7 @@ import os
 
 root=Path(__file__).resolve().parents[1]
 html=(root/'index.html').read_text().replace('<link href="style.css" rel="stylesheet"/>','<style>'+ (root/'style.css').read_text()+'</style>')
-for name in ['engine.js','format.js','adaptive-engine.js','advanced-scoring.js','advanced-ui.js','adaptive-ui.js','app.js']:
+for name in ['engine.js','format.js','adaptive-engine.js','advanced-scoring.js','advanced-ui.js','adaptive-ui.js','session-store.js','app.js']:
     html=html.replace(f'<script src="{name}"></script>', '<script>'+ (root/name).read_text()+'</script>')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox','--allow-file-access-from-files'])

@@ -10,11 +10,23 @@
         <main>
             <header>
                 <div class="eyebrow">
-                    MOUSE SENSITIVITY TOOL / V0.7 (EXPERIMENTAL)
+                    MOUSE SENSITIVITY TOOL / V0.7.1 (EXPERIMENTAL)
                 </div>
                 <h1>180° PSA<span>.</span></h1>
                 <p class="sub">Sensitivities, made easy</p>
             </header>
+
+            <section class="panel" id="sessionPanel">
+                <h2>Session</h2>
+                <p id="sessionStatus" class="muted" role="status">Progress is saved locally on this device once a test starts.</p>
+                <div class="actions">
+                    <button type="button" id="sessionResume" hidden>Resume saved session</button>
+                    <button type="button" id="sessionDiscard" hidden>Discard saved session</button>
+                    <button type="button" id="sessionDownload" hidden>Download session backup</button>
+                    <button type="button" id="sessionImport">Import session backup</button>
+                    <input type="file" accept=".json,application/json" id="sessionFile" hidden/>
+                </div>
+            </section>
 
             <section class="panel formatPanel">
                 <h2>Game &amp; display format</h2>
@@ -109,7 +121,7 @@
                                 <label>Mouse DPI <input type="number" min="1" step="1" id="advancedDpi"/></label>
                             </div>
                         </details>
-                        <p class="muted">Game formatting and scenario selection stay fixed during Advanced testing. Choose a supported precision before starting. Your data stays in this browser session unless you choose to export and share it.</p>
+                        <p class="muted">Game formatting and scenario selection stay fixed during Advanced testing. Choose a supported precision before starting. Your data stays on this device unless you choose to export and share it.</p>
                     </div>
                     <button class="primary" type="submit">Start comparison</button>
                     <p id="error" role="alert"></p>
@@ -277,6 +289,7 @@
                     <p id="adaptiveReason"></p>
                     <p class="warning" hidden id="adaptiveResultWarning"></p>
                     <p class="muted" id="adaptiveEvidence"></p>
+                    <div id="adaptiveSummary" class="muted" aria-live="polite"></div>
                     <div class="actions">
                         <button class="primary" id="adaptiveCopy">Copy recommendation</button>
                         <button id="adaptiveValidate">Validate result (optional)</button>
@@ -329,12 +342,12 @@
                         Classic mode compares B(1−s) with B(1+s), where B is the current base and s is
                         the round's spread: 50%, 50%, 40%, 30%, 20%, 10%, 5%. The next base is the
                         arithmetic mean of B and the chosen option. After seven choices, the next base is
-                        the estimate. Values are not rounded between rounds. The selected game format
+                        the estimate. This is a linear iterative approximation with binary preference feedback, not a strict binary search. Values are not rounded between rounds. The selected game format
                         affects display and copied recommendations only; cm/360 estimates use the
                         unrounded values.
                     </p>
                     <p>
-                        Adaptive PSA compares two settings within a logarithmic search interval, initially
+                        Adaptive PSA uses logarithmic ternary search, comparing two interior settings within a retained interval, initially
                         0.5 to 2 times the 180° baseline. The first two accepted adjustments and slight
                         preferences require confirmation in reversed order. Strong later preferences can
                         narrow the interval directly. Equal and unsure responses do not force a choice.
@@ -350,8 +363,8 @@
                         Each scenario is normalized independently; typical performance uses median scores. The experimental
                         weights are 42% objective performance, 18% perceived performance and 40% comfort with objective
                         measurements, or 60% perceived performance and 40% comfort without them. Incomplete adaptation,
-                        inconsistent runs and conflicting components prompt uncertainty rather than a forced preference.
-                        Stop if testing causes physical discomfort. Export a JSON session to share testing data voluntarily.
+                        inconsistent runs and score drift prompt uncertainty. Strongly conflicting components require confirmation if the weighted score indicates a direction; otherwise the comparison stays uncertain.
+                        Stop if testing causes physical discomfort. Export a JSON research report to share testing data voluntarily. Progress is saved locally after a test starts; download a session backup to resume on another device.
                     </p>
                     <p>
                         When a physical 180° distance D is entered, the estimated cm/360 for candidate S
@@ -375,6 +388,7 @@
         <script src="advanced-scoring.js"></script>
         <script src="advanced-ui.js"></script>
         <script src="adaptive-ui.js"></script>
+        <script src="session-store.js"></script>
         <script src="app.js"></script>
     </body>
 </html>

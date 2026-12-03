@@ -9,7 +9,7 @@ assert.equal(S.evaluate(base).response, 'unsure');
 assert.equal(S.evaluate({ ...base, equivalent: true }).response, 'equal');
 assert.equal(S.evaluate({ ...base, b: player(10, 8) }).response, 'strong-b');
 assert.equal(S.evaluate({ ...base, b: player(9, 8) }).response, 'slight-b');
-assert.equal(S.evaluate({ ...base, b: player(6, 10) }).response, 'unsure');
+assert.equal(S.evaluate({ ...base, b: player(6, 10) }).response, 'slight-a');
 assert.equal(S.evaluate({ ...base, b: { ...player(10), adapted: false } }).response, 'unsure');
 assert.equal(S.evaluate({ ...base, b: { ...player(10), discomfort: true } }).action, 'stop-test');
 assert.throws(() => S.evaluate({ ...base, objective: true }));
@@ -39,3 +39,10 @@ state = A.choose(state, flipped.response);
 assert.equal(state.adjustments, 1);
 assert.equal(JSON.stringify(input), original);
 console.log('Advanced scoring tests passed: symmetry, normalization, uncertainty, validation and reversed-order engine integration.');
+
+// A genuine trade-off is evaluated, but must be confirmed regardless of score strength.
+const tradeoff = S.evaluate({ ...input, a: player(7, 9), b: player(9, 8) });
+assert.ok(tradeoff.score > .35);
+assert.equal(tradeoff.response, 'slight-b');
+assert.ok(tradeoff.flags.includes('component-disagreement'));
+assert.equal(S.evaluate({ ...input, a: player(7, 9), b: { ...player(9, 8), adapted: false } }).response, 'unsure');

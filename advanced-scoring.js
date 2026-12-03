@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    const VERSION = '0.7-scoring.1';
+    const VERSION = '0.7.1-scoring.2';
     // Provisional experimental values, not calibrated human thresholds.
     const CONFIG = Object.freeze({
         performanceWeight: 0.60,
@@ -108,12 +108,16 @@
         const magnitude = Math.abs(score);
         const side = score < 0 ? 'a' : 'b';
         let response = 'unsure';
-        if (!flags.length) {
+        // Trade-offs are meaningful in a hybrid evaluation. Confirm a directional
+        // result instead of automatically discarding it when components disagree.
+        const hardFlags = flags.filter(flag => flag !== 'component-disagreement');
+        const disagreement = flags.includes('component-disagreement');
+        if (!hardFlags.length) {
             if (magnitude < CONFIG.slightThreshold) {
                 // A near-zero net score alone is not evidence of equivalence.
                 if (equivalent && components.every(v => Math.abs(v) < CONFIG.slightThreshold)) response = 'equal';
             } else {
-                response = `${magnitude >= CONFIG.strongThreshold ? 'strong' : 'slight'}-${side}`;
+                response = `${magnitude >= CONFIG.strongThreshold && !disagreement ? 'strong' : 'slight'}-${side}`;
             }
         }
         return { version: VERSION, score, objectiveDifference, perceived, comfort, details, flags, response,

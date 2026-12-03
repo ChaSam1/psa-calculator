@@ -84,6 +84,21 @@ const AdvancedUI = (() => {
         };
     }
 
+    function restoreSetup(setup) {
+        el('advancedObjective').checked = setup.objective;
+        el('advancedScenarioSetup').hidden = !setup.objective;
+        el('advancedEveryday').value = setup.everyday ?? '';
+        el('advancedDpi').value = setup.dpi ?? '';
+        el('advancedScenarios').replaceChildren();
+        for (const scenario of setup.scenarios) {
+            addScenario();
+            const row = el('advancedScenarios').lastElementChild;
+            row.querySelector('.scenarioName').value = scenario.name;
+            row.querySelector('.scenarioKind').value = scenario.kind;
+        }
+        if (!setup.scenarios.length) addScenario();
+    }
+
     function clearPair() {
         pairKey = null;
         el('advancedError').textContent = '';
@@ -171,7 +186,7 @@ const AdvancedUI = (() => {
             'adaptation-incomplete': 'Additional adaptation is recommended.',
             'variable-runs': 'Runs varied substantially.',
             'performance-drift': 'Performance changed substantially across runs.',
-            'component-disagreement': 'Performance and comfort evidence conflict.'
+            'component-disagreement': 'Performance and comfort trade off; a directional result requires confirmation.'
         };
         return flags.map(flag => messages[flag] || flag).join(' ');
     }
@@ -194,5 +209,5 @@ const AdvancedUI = (() => {
     el('advancedDiscomfort').onclick = () => AdaptiveUI.stopDiscomfort();
     addScenario();
     setupVisible(false);
-    return { setupVisible, readSetup, clearPair, renderPair, explainFlags, download };
+    return { setupVisible, readSetup, restoreSetup, clearPair, renderPair, explainFlags, download };
 })();
