@@ -80,7 +80,8 @@ const AdaptiveUI = (() => {
         const comparing = searching || phase === 'validation';
         const resultVisible = phase === 'preliminary' || phase === 'done';
         const used = searching ? session.searchAttempts : session.validationAttempts;
-        const limit = searching ? A.CONFIG.searchLimit : A.CONFIG.validationLimit;
+        const config = A.configuration(session);
+        const limit = searching ? config.searchLimit : config.validationLimit;
         el('adaptivePanel').hidden = false;
         el('setup').hidden = true;
         el('adaptiveComparison').hidden = !comparing;
@@ -95,6 +96,7 @@ const AdaptiveUI = (() => {
         el('standardPreferences').hidden = Boolean(advanced);
         el('advancedEvaluation').hidden = !advanced;
         el('advancedExport').hidden = !advanced;
+        el('advancedCSV').hidden = !advanced;
         el('adaptiveCount').textContent = comparing
             ? `${searching ? 'Search' : 'Validation'} comparison ${used + 1} of up to ${limit}`
             : `${session.searchAttempts} search attempts · ${session.validationAttempts} validation attempts`;
@@ -103,9 +105,9 @@ const AdaptiveUI = (() => {
         el('adaptiveProgress').setAttribute('aria-valuenow', used);
         el('adaptiveBar').style.width = `${100 * used / limit}%`;
         el('adaptiveUndo').disabled = snapshots.length === 0;
-        for (const id of formatInputs) el(id).disabled = Boolean(advanced || pair?.confirmation);
-        el('adaptiveFormatLock').hidden = !advanced && !pair?.confirmation;
-        el('adaptiveFormatLock').textContent = advanced ? 'Formatting is fixed for this Advanced session.' : 'Formatting is locked during confirmation so you test the same displayed values.';
+        for (const id of formatInputs) el(id).disabled = Boolean(advanced || session.settings?.step || pair?.confirmation);
+        el('adaptiveFormatLock').hidden = !advanced && !session.settings?.step && !pair?.confirmation;
+        el('adaptiveFormatLock').textContent = advanced || session.settings?.step ? 'Formatting is fixed for this session.' : 'Formatting is locked during confirmation so you test the same displayed values.';
 
         if (comparing && pair) {
             el('adaptiveInstructions').textContent = pair.confirmation
@@ -139,7 +141,7 @@ const AdaptiveUI = (() => {
             el('adaptiveReason').textContent = [...new Set(resultReasons)].join(' ');
             el('adaptiveEvidence').textContent = result.evidence === 'confirmed-challenger'
                 ? 'A challenger won two comparisons. This is comparison evidence, not proof of long-term superiority.'
-                : 'This is a geometric midpoint estimate, not necessarily a sensitivity you have directly tested. Validate it in-game before settling on it.';
+                : 'This is a midpoint-based estimate, not necessarily a sensitivity you have directly tested. Validate it in-game before settling on it.';
             const warning = !usable ? 'The estimate rounds to zero. Choose a higher supported precision before copying.'
                 : result.searchReason === 'converged' ? '' : 'The search ended before the interval converged. Treat the recommendation as provisional.';
             el('adaptiveResultWarning').hidden = !warning;
@@ -163,9 +165,10 @@ const AdaptiveUI = (() => {
             const confirmations = session.history.filter(row => row.confirmation).length;
             const lines = stoppedForDiscomfort ? [] : [
                 `Search interval: ${fmt(result.searchInterval[0])} to ${fmt(result.searchInterval[1])} (not a confidence interval).`,
+                `Target interval ratio: ${config.convergence.toFixed(3)}.`,
                 `Search attempts: ${result.searchAttempts}; validation attempts: ${result.validationAttempts}; confirmations: ${confirmations}.`,
                 `Validation: ${phase === 'preliminary' ? 'not started' : result.validationAttempts ? (result.validationReason === 'challengers-complete' || result.validationReason === 'expansion-tested' ? 'completed' : 'ended early or at limit') : 'not performed'}.`,
-                ...(advanced?.everyday ? [`Change from everyday sensitivity: ${((Number(PSAFormat.numeric(result.recommendation, display)) / advanced.everyday - 1) * 100).toFixed(2)}%.`] : [])
+                ...(advanced?.everyday ? [`Change from everyday sensitivity: ${((Number(PSAFormat.numeric(result.recommendation, display)) / advanced.everyday - 1) * 100).toFixed(2)}%.`, `Optional validation: compare ${fmt(result.recommendation)} against your everyday ${fmt(advanced.everyday)} using the same tasks, then reverse testing order. Record the outcome separately; this check does not change the algorithm.`] : [])
             ];
             el('adaptiveSummary').replaceChildren(...lines.map(text => {
                 const p = document.createElement('p');
@@ -204,7 +207,14 @@ const AdaptiveUI = (() => {
     }
 
     function start(initial, distance, advancedSetup = null) {
-        const next = A.create(initial);
+        const step = el('sensitivityStep').value ? Number(el('sensitivityStep').value) : null;
+        if (step !== null) {
+            if (!Number.isFinite(step) || step <= 0) throw Error('Enter a positive sensitivity increment.');
+            const shown = Number(PSAFormat.numeric(step, display));
+            if (Math.abs(shown / step - 1) > 1e-9 || shown <= 0) throw Error('Choose a display precision that represents the increment exactly.');
+            if (display.decimals === 'auto' && initial / step > 1e8) throw Error('Use a fixed display precision for this fine increment.');
+        }
+        const next = A.create(initial, { budget: advancedSetup?.budget, precision: el('precisionProfile').value, step });
         session = next;
         measuredDistance = distance;
         advanced = advancedSetup;
@@ -279,7 +289,7 @@ const AdaptiveUI = (() => {
 
     function submitAdvanced(input) {
         if (!advanced || !A.pair(session) || precisionIssue(A.pair(session))) return;
-        const evaluation = PSAAdvanced.evaluate(input);
+        const evaluation = PSAAdvanced.evaluate(input, advanced.weights);
         if (evaluation.action === 'stop-test') return stopDiscomfort();
         const label = responses[evaluation.response];
         const flags = AdvancedUI.explainFlags(evaluation.flags);
@@ -300,15 +310,15 @@ const AdaptiveUI = (() => {
         }, true);
     }
 
-    function exportAdvanced() {
+    function exportAdvanced(csv = false) {
         if (!advanced || !session) return;
         const payload = {
             schemaVersion: 1,
-            calculatorVersion: '0.7.1-experimental',
+            calculatorVersion: PSA_RELEASE,
             algorithmVersion: A.VERSION,
             scoringVersion: PSAAdvanced.VERSION,
-            searchConfig: A.CONFIG,
-            scoringConfig: PSAAdvanced.CONFIG,
+            searchConfig: A.configuration(session),
+            scoringConfig: { ...PSAAdvanced.CONFIG, ...advanced.weights },
             setup: advanced,
             baseline: session.initial,
             measuredDistance,
@@ -317,10 +327,12 @@ const AdaptiveUI = (() => {
             engineState: session,
             result: stoppedForDiscomfort ? null : A.result(session)
         };
-        AdvancedUI.download(payload);
+        if (csv === true) PSAResearch.downloadCSV(payload);
+        else AdvancedUI.download(payload);
     }
 
-    el('advancedExport').onclick = exportAdvanced;
+    el('advancedExport').onclick = () => exportAdvanced();
+    el('advancedCSV').onclick = () => exportAdvanced(true);
     function capture() {
         if (!session) return null;
         return { mode: advanced ? 'advanced' : 'adaptive', state: session, snapshots, records,

@@ -102,6 +102,9 @@ $('mode').onchange = () => {
             ? 'An expanded version of Adaptive PSA for players who want a more detailed sensitivity assessment using subjective evaluations and optional objective performance data.'
             : 'An experimental evolution of ChaSam’s modified PSA method, designed to improve consistency and reduce extreme results.';
     AdvancedUI.setupVisible($('mode').value === 'advanced');
+    $('stepSetup').hidden = !['adaptive','advanced'].includes($('mode').value);
+    $('sensitivityStep').disabled = $('stepSetup').hidden;
+    $('precisionSetup').hidden = $('mode').value === 'classic';
 };
 $('setupForm').onsubmit = e => {
     e.preventDefault();
@@ -183,7 +186,22 @@ function captureSession() {
         format: formatIds.map(id => $(id).value), draft, savedAt: new Date().toISOString() };
 }
 
+// Refresh only an open visualizer; never modify session state or stored drafts.
+function refreshMethodVisualizer() {
+    const details = $('methodVisualizer');
+    if (!details.open) return;
+    const core = AdaptiveUI.active() ? AdaptiveUI.capture() : state ? { mode: 'classic', state } : null;
+    try {
+        PSAVisualizer.main(core, $('mode').value, fmt, PSA, PSAAdaptive, PSAAdvanced.CONFIG);
+    } catch (error) {
+        $('methodVisualizerContent').textContent = 'Visualization unavailable: ' + error.message;
+    }
+}
+$('methodVisualizer').addEventListener('toggle', refreshMethodVisualizer);
+$('mode').addEventListener('change', refreshMethodVisualizer);
+
 function saveSession() {
+    refreshMethodVisualizer();
     if (restoring) return;
     const payload = captureSession();
     if (!payload) return;
@@ -200,6 +218,7 @@ function saveSession() {
 }
 
 function clearSavedSession() {
+    refreshMethodVisualizer();
     savedSession = null;
     try { localStorage.removeItem(PSASession.KEY); } catch {}
     $('sessionResume').hidden = true;
@@ -222,6 +241,8 @@ function restoreSession(payload) {
     try {
         formatIds.forEach((id, i) => { $(id).value = payload.format[i]; });
         $('mode').value = payload.mode;
+        $('sensitivityStep').value = payload.state.settings?.step ?? ''; 
+        $('precisionProfile').value = payload.state.settings?.precision ?? 'quick';
         $('mode').onchange();
         if (payload.mode === 'advanced') AdvancedUI.restoreSetup(payload.advanced);
         $('base').value = payload.state.initial;

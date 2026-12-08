@@ -10,12 +10,13 @@
         <main>
             <header>
                 <div class="eyebrow">
-                    MOUSE SENSITIVITY TOOL / V0.7.1 (EXPERIMENTAL)
+                    MOUSE SENSITIVITY TOOL / V1.3 (BPSA ENGINE PREVIEW)
                 </div>
                 <h1>180° PSA<span>.</span></h1>
                 <p class="sub">Sensitivities, made easy</p>
             </header>
 
+            <nav aria-label="Tools"><a href="utilities.html">Sensitivity converter and DPI tools</a> · <a href="research.html">Research reports</a></nav>
             <section class="panel" id="sessionPanel">
                 <h2>Session</h2>
                 <p id="sessionStatus" class="muted" role="status">Progress is saved locally on this device once a test starts.</p>
@@ -30,20 +31,11 @@
 
             <section class="panel formatPanel">
                 <h2>Game &amp; display format</h2>
+                <label>Search games <input id="gameSearch" type="search" placeholder="Type a game name" autocomplete="off"/></label>
                 <div class="fields formatFields">
                     <label>
                         Game
                         <select id="game">
-                            <option value="valorant">Valorant</option>
-                            <option value="overwatch">Overwatch 2</option>
-                            <option value="cs2">Counter-Strike 2</option>
-                            <option value="apex">Apex Legends</option>
-                            <option value="siege">Rainbow Six Siege</option>
-                            <option value="rivals">Marvel Rivals</option>
-                            <option value="fortnite">Fortnite</option>
-                            <option value="cod">Call of Duty</option>
-                            <option value="rematch">Rematch</option>
-                            <option value="custom">Custom</option>
                         </select>
                     </label>
                     <label hidden="" id="decimalsField">
@@ -103,7 +95,28 @@
                         </select>
                     </label>
                     <p class="muted" id="modeInfo">The original version of the modified PSA method created by ChaSam, using a 180° baseline instead of the traditional 360° baseline.</p>
+                    <div id="precisionSetup" hidden>
+                        <label>Precision target <select id="precisionProfile"><option value="quick">Quick (10% interval ratio)</option><option value="thorough">Thorough (5% interval ratio)</option><option value="research">Research (2.5% interval ratio)</option></select></label>
+                        <p class="muted">Finer targets may need additional comparisons; they do not guarantee accuracy.</p>
+                    </div>
+                    <div id="stepSetup" hidden>
+                        <details><summary>Optional in-game increment</summary>
+                            <label>Smallest supported sensitivity step <input id="sensitivityStep" disabled type="number" min="0.000000000001" step="any" placeholder="Leave blank for continuous search"/></label>
+                            <p class="muted">Enter only an increment you have confirmed in the game (for example 0.001). Assumes a positive zero-origin grid. The selected display precision must be able to represent the increment. Leave blank to retain the original continuous search.</p>
+                        </details>
+                    </div>
                     <div id="advancedSetup" hidden>
+                        <details>
+                            <summary>Optional evaluation profile and testing budget</summary>
+                            <label>Evaluation profile <select id="advancedProfile"><option value="balanced">Balanced (default)</option><option value="performance">Performance-focused</option><option value="comfort">Comfort-focused</option><option value="custom">Custom</option></select></label>
+                            <div id="customWeights" hidden>
+                                <label>Performance weight (%) <input id="weightPerformance" type="number" min="0" max="100" value="60" step="1"/></label>
+                                <label>Objective share of performance (%) <input id="weightObjective" type="number" min="0" max="100" value="70" step="1"/></label>
+                                <p class="muted">Comfort receives the remaining weight. Without objective data all performance weight is subjective.</p>
+                            </div>
+                            <label>Maximum comparison budget <select id="advancedBudget"><option value="quick">Quick (10 + 4)</option><option value="thorough">Thorough (16 + 6)</option><option value="research">Research (24 + 10)</option></select></label>
+                            <p id="weightSummary" class="muted"></p>
+                        </details>
                         <h3>Advanced testing setup</h3>
                         <p class="muted">Rate performance and comfort after each comparison. Objective measurements are optional; no aim trainer is required.</p>
                         <label class="checkLine">
@@ -301,6 +314,7 @@
                     <button id="adaptiveUndo">Undo</button>
                     <button id="adaptiveRestart">Restart</button>
                     <button id="advancedExport" hidden>Export session (JSON)</button>
+                    <button id="advancedCSV" hidden>Export comparisons (CSV)</button>
                 </div>
                 <p aria-live="polite" id="adaptiveStatus"></p>
                 <details hidden id="adaptiveHistoryPanel">
@@ -380,15 +394,28 @@
                 </details>
             </section>
 
+            <details class="panel methodVisualizer" id="methodVisualizer">
+                <summary>Method visualizer</summary>
+                <div id="methodVisualizerContent"></div>
+            </details>
+            <p><a href="methodology-visualizer.html">Explore BPSA methodology (educational example)</a></p>
             <footer>180° PSA · Experimental, game-independent sensitivity approximation</footer>
         </main>
+        <script src="release-version.js"></script>
         <script src="engine.js"></script>
+        <script src="games.js"></script>
         <script src="format.js"></script>
         <script src="adaptive-engine.js"></script>
         <script src="advanced-scoring.js"></script>
+        <script src="research.js"></script>
         <script src="advanced-ui.js"></script>
         <script src="adaptive-ui.js"></script>
         <script src="session-store.js"></script>
+        <script src="game-ui.js"></script>
+        <script src="method-visualizer.js"></script>
         <script src="app.js"></script>
+        <script src="utility-links.js"></script>
+        <script src="result-history.js"></script>
+        <script src="result-history-ui.js"></script>
     </body>
 </html>

@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    const VERSION = '0.7.1-scoring.2';
+    const VERSION = '0.9-scoring.1';
     // Provisional experimental values, not calibrated human thresholds.
     const CONFIG = Object.freeze({
         performanceWeight: 0.60,
@@ -77,7 +77,17 @@
         return { name, kind, a: [...a], b: [...b], statsA, statsB, rawDifference, difference, variable, drifting };
     }
 
-    function evaluate(input) {
+    const PROFILES = Object.freeze({
+        balanced: Object.freeze({ performanceWeight: .60, objectiveShare: .70 }),
+        performance: Object.freeze({ performanceWeight: .80, objectiveShare: .75 }),
+        comfort: Object.freeze({ performanceWeight: .40, objectiveShare: .625 })
+    });
+    function weights(options = PROFILES.balanced) {
+        if (!options || !['performanceWeight', 'objectiveShare'].every(key => Number.isFinite(options[key]) && options[key] >= 0 && options[key] <= 1)) throw Error('Invalid evaluation weights.');
+        return { performanceWeight: options.performanceWeight, objectiveShare: options.objectiveShare };
+    }
+    function evaluate(input, options) {
+        const w = weights(options);
         const { a, b, scenarios = [], objective = false, equivalent = false } = input;
         if (!a || !b || !Array.isArray(scenarios)) throw Error('Missing comparison data.');
         if (typeof objective !== 'boolean' || typeof equivalent !== 'boolean') throw Error('Invalid assessment options.');
@@ -97,13 +107,17 @@
             throw Error('Scenario names must be unique.');
         }
         const objectiveDifference = objective ? mean(details.map(s => s.difference)) : null;
-        const performance = objective ? CONFIG.objectiveShare * objectiveDifference + (1 - CONFIG.objectiveShare) * perceived : perceived;
-        const score = CONFIG.performanceWeight * performance + (1 - CONFIG.performanceWeight) * comfort;
+        const performance = objective ? w.objectiveShare * objectiveDifference + (1 - w.objectiveShare) * perceived : perceived;
+        const score = w.performanceWeight * performance + (1 - w.performanceWeight) * comfort;
         const flags = [];
         if (!a.adapted || !b.adapted) flags.push('adaptation-incomplete');
         if (details.some(s => s.variable)) flags.push('variable-runs');
         if (details.some(s => s.drifting)) flags.push('performance-drift');
-        const components = [perceived, comfort, ...(objective ? [objectiveDifference] : [])];
+        const components = [
+            ...(w.performanceWeight * (objective ? 1 - w.objectiveShare : 1) > 0 ? [perceived] : []),
+            ...(1 - w.performanceWeight > 0 ? [comfort] : []),
+            ...(objective && w.performanceWeight * w.objectiveShare > 0 ? [objectiveDifference] : [])
+        ];
         if (components.some(v => v >= CONFIG.strongThreshold) && components.some(v => v <= -CONFIG.strongThreshold)) flags.push('component-disagreement');
         const magnitude = Math.abs(score);
         const side = score < 0 ? 'a' : 'b';
@@ -120,9 +134,9 @@
                 response = `${magnitude >= CONFIG.strongThreshold && !disagreement ? 'strong' : 'slight'}-${side}`;
             }
         }
-        return { version: VERSION, score, objectiveDifference, perceived, comfort, details, flags, response,
+        return { version: VERSION, weights: w, score, objectiveDifference, perceived, comfort, details, flags, response,
             action: response === 'unsure' ? 'retest' : 'submit-preference' };
     }
 
-    return Object.freeze({ VERSION, CONFIG, evaluate });
+    return Object.freeze({ VERSION, CONFIG, PROFILES, weights, evaluate });
 });

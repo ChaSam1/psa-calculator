@@ -401,3 +401,39 @@ footer {
         padding: 8px;
     }
 }
+
+
+/* Visible keyboard navigation and reduced-motion preferences. */
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+fieldset { min-width: 0; }
+
+
+/* Optional method visualizers, using the site's existing theme. */
+.methodVisualizer summary { cursor: pointer; font-size: 1.08rem; font-weight: 700; }
+.methodVisualizer[open] summary { margin-bottom: 12px; }
+.methodGraph { display: block; width: 100%; height: auto; margin: 12px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; }
+.methodAxis { stroke: var(--muted); stroke-width: 1; opacity: .7; }
+.methodTick { fill: var(--muted); font: 12px system-ui, sans-serif; }
+.methodMarkerText { fill: var(--text); font: 13px system-ui, sans-serif; }
+.methodMarker { stroke: var(--accent); fill: var(--panel); stroke-width: 2; }
+.methodMarker.estimate { fill: var(--accent); stroke: var(--accent); }
+.methodMovement { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.methodRange, .methodPositive { fill: var(--accent); opacity: .8; }
+.methodNegative { fill: var(--warn); }
+.methodTrack { fill: var(--line); }
+.methodCredible { fill: var(--accent); opacity: .12; }
+.methodArea { fill: var(--accent); opacity: .18; }
+.methodCurve { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.methodFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 12px 0; }
+.methodFacts > div { min-width: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.methodFacts dt { color: var(--muted); font-size: .85rem; }
+.methodFacts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.methodVisualizer .tableWrap { overflow-x: auto; }
+.methodVisualizer table { font-size: .86rem; }
+@media (max-width: 520px) { .methodVisualizer.panel { padding: 14px; } .methodFacts { grid-template-columns: 1fr; } }
+
+.methodPrevious { fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-dasharray: 6 4; }

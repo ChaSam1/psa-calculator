@@ -36,7 +36,19 @@
         return JSON.parse(JSON.stringify(state));
     }
 
+    const BUDGETS = Object.freeze({ quick: Object.freeze([10, 4]), thorough: Object.freeze([16, 6]), research: Object.freeze([24, 10]) });
+    function settings(options = {}) {
+        const budget = options.budget ?? 'quick';
+        if (!Object.hasOwn(BUDGETS, budget)) throw Error('Invalid testing budget.');
+        const [searchLimit, validationLimit] = BUDGETS[budget];
+        const precision = options.precision ?? 'quick';
+        const targets = { quick: 1.10, thorough: 1.05, research: 1.025 };
+        if (!Object.hasOwn(targets, precision)) throw Error('Invalid precision profile.');
+        return { ...C, searchLimit, validationLimit, convergence: targets[precision] };
+    }
+    function configuration(state) { return settings(state.settings); }
     function create(initial, options = {}) {
+        settings(options);
         if (!Number.isFinite(initial) || initial < 1e-12 || initial > 1e12) {
             throw Error('Enter a positive sensitivity between 1e-12 and 1e12.');
         }
@@ -75,12 +87,46 @@
             recovered: false,
             acceptedChallengers: 0
         };
+        if ((options.budget && options.budget !== 'quick') || (options.precision && options.precision !== 'quick')) state.settings = { ...(options.budget && options.budget !== 'quick' ? { budget: options.budget } : {}), ...(options.precision && options.precision !== 'quick' ? { precision: options.precision } : {}) };
+        if (options.step !== undefined && options.step !== null) {
+            const step = options.step;
+            if (!Number.isFinite(step) || step <= 0 || initial / step > 1e10) throw Error('Invalid or excessively fine sensitivity increment.');
+            state.settings = { ...state.settings, step };
+            if (!gridLimits(state, MIN, MAX)) throw Error('No supported sensitivity lies in the initial search range. Choose a smaller increment or adjust the baseline.');
+        }
         nextSearch(state);
         return state;
     }
 
     function value(state, x) {
-        return state.initial * Math.exp(x);
+        const raw = state.initial * Math.exp(x);
+        return state.settings?.step && Math.abs(raw / state.settings.step - Math.round(raw / state.settings.step)) <= 1e-8 ? Number((Math.round(raw / state.settings.step) * state.settings.step).toPrecision(12)) : raw;
+    }
+
+    // An optional user-confirmed increment is a zero-origin in-game sensitivity grid.
+    function gridLimits(state, lower, upper) {
+        const step = state.settings?.step;
+        if (!step) return null;
+        const lo = Math.max(1, Math.ceil(value(state, lower) / step - 1e-9));
+        const hi = Math.floor(value(state, upper) / step + 1e-9);
+        return lo <= hi ? [lo, hi] : null;
+    }
+    function gridCoordinate(state, index) {
+        return Math.log(index * state.settings.step / state.initial);
+    }
+    function quantize(state, coordinate, lower, upper) {
+        if (!state.settings?.step) return coordinate;
+        const limits = gridLimits(state, lower, upper);
+        if (!limits) return null;
+        const index = Math.max(limits[0], Math.min(limits[1], Math.round(value(state, coordinate) / state.settings.step)));
+        return gridCoordinate(state, index);
+    }
+    function expansionCoordinate(state) {
+        const raw = state.recommendation + state.edge * Math.log(C.expansionFactor);
+        if (!state.settings?.step) return raw;
+        const candidate = state.edge === 1 ? quantize(state, raw, MAX, MAX + Math.log(C.expansionFactor)) : quantize(state, raw, MIN - Math.log(C.expansionFactor), MIN);
+        if (candidate === null || (state.edge === 1 ? candidate <= MAX + EPS : candidate >= MIN - EPS)) return null;
+        return candidate;
     }
 
     function setPair(state, first, second, kind, reverse = false) {
@@ -117,16 +163,16 @@
     function finishSearch(state, reason) {
         state.phase = 'preliminary';
         state.searchReason = reason;
-        state.recommendation = (state.lower + state.upper) / 2;
+        state.recommendation = quantize(state, (state.lower + state.upper) / 2, state.lower, state.upper);
         state.pair = null;
         state.pending = null;
     }
 
     function nextSearch(state) {
-        if (state.upper - state.lower <= Math.log(C.convergence) + EPS) {
+        if (state.upper - state.lower <= Math.log(configuration(state).convergence) + EPS) {
             return finishSearch(state, 'converged');
         }
-        if (state.searchAttempts >= C.searchLimit) {
+        if (state.searchAttempts >= configuration(state).searchLimit) {
             return finishSearch(state, 'comparison-limit');
         }
         if (state.ties >= C.tieLimit) {
@@ -141,6 +187,17 @@
         const mid = (state.lower + state.upper) / 2;
         if (state.midpointSide === 1) high = mid;
         if (state.midpointSide === 2) low = mid;
+        if (state.settings?.step) {
+            const limits = gridLimits(state, state.lower, state.upper);
+            if (!limits || limits[0] === limits[1]) return finishSearch(state, 'precision-limit');
+            low = quantize(state, low, state.lower, state.upper);
+            high = quantize(state, high, state.lower, state.upper);
+            if (Math.abs(high - low) <= EPS) {
+                const index = Math.round(value(state, low) / state.settings.step);
+                if (index < limits[1]) high = gridCoordinate(state, index + 1);
+                else low = gridCoordinate(state, index - 1);
+            }
+        }
         setPair(state, low, high, 'search');
     }
 
@@ -152,8 +209,9 @@
     }
 
     function remainingValidation(state) {
-        return Math.min(C.validationLimit - state.validationAttempts,
-            C.searchLimit + C.validationLimit - state.searchAttempts - state.validationAttempts);
+        const config = configuration(state);
+        return Math.min(config.validationLimit - state.validationAttempts,
+            config.searchLimit + config.validationLimit - state.searchAttempts - state.validationAttempts);
     }
 
     function nextValidation(state) {
@@ -164,9 +222,10 @@
             const dir = state.validationOrder.shift();
             state.activeDirection = dir;
             const endpoint = dir === 1 ? MAX : MIN;
-            const probe = dir === state.edge ? endpoint : Math.max(MIN,
+            const rawProbe = dir === state.edge ? endpoint : Math.max(MIN,
                 Math.min(MAX, state.recommendation + dir * Math.log(C.challengerFactor)));
-            if (Math.abs(probe - state.recommendation) <= EPS) continue;
+            const probe = quantize(state, rawProbe, MIN, MAX);
+            if (probe === null || Math.abs(probe - state.recommendation) <= EPS) continue;
             setPair(state, state.recommendation, probe, 'validation');
             return;
         }
@@ -196,7 +255,11 @@
             s.conflicts++;
         } else {
             s.checkpoints.push({ lower: s.lower, upper: s.upper, attempt: s.searchAttempts });
-            if (direction === 1) s.lower = p.first;
+            if (s.settings?.step) {
+                // Under the single-peak assumption, a strictly losing supported point can be removed.
+                if (direction === 1) s.lower = gridCoordinate(s, Math.round(value(s, p.first) / s.settings.step) + 1);
+                else s.upper = gridCoordinate(s, Math.round(value(s, p.second) / s.settings.step) - 1);
+            } else if (direction === 1) s.lower = p.first;
             else s.upper = p.second;
             s.adjustments++;
             s.ties = 0;
@@ -214,7 +277,7 @@
             s.acceptedChallengers++;
             if (p.second < s.lower || p.second > s.upper) s.recovered = true;
             if (p.kind === 'expansion') return finishValidation(s, 'expansion-tested');
-            if (s.activeDirection === s.edge && !s.expansionOffered && remainingValidation(s) >= 2) {
+            if (s.activeDirection === s.edge && !s.expansionOffered && remainingValidation(s) >= 2 && expansionCoordinate(s) !== null) {
                 s.expansionOffered = true;
                 s.phase = 'expansion-offer';
                 s.pair = null;
@@ -242,7 +305,7 @@
         const wasConfirmation = s.pending !== null;
         const oldDirection = s.pending;
         const needConfirm = !neutral && (!isSearch || s.adjustments < C.earlyConfirmations || !strong);
-        const remaining = isSearch ? C.searchLimit - s.searchAttempts : remainingValidation(s);
+        const remaining = isSearch ? configuration(s).searchLimit - s.searchAttempts : remainingValidation(s);
         let accepted = 0;
         let outcome = response;
 
@@ -291,7 +354,7 @@
         if (s.phase !== 'expansion-offer') return null;
         return {
             boundary: value(s, s.recommendation),
-            candidate: value(s, s.recommendation + s.edge * Math.log(C.expansionFactor))
+            candidate: value(s, expansionCoordinate(s))
         };
     }
 
@@ -305,7 +368,8 @@
         if (!approve) {
             nextValidation(s);
         } else {
-            const candidate = s.recommendation + s.edge * Math.log(C.expansionFactor);
+            const candidate = expansionCoordinate(s);
+            if (candidate === null) throw Error('No supported expansion candidate.');
             s.expanded = true;
             if (s.edge === 1) s.domainUpper = candidate;
             else s.domainLower = candidate;
@@ -343,6 +407,6 @@
         };
     }
 
-    return Object.freeze({ VERSION, CONFIG, RESPONSES, create, pair, choose,
+    return Object.freeze({ VERSION, CONFIG, BUDGETS, configuration, RESPONSES, create, pair, choose,
         startValidation, expansionOffer, respondExpansion, finish, result });
 });

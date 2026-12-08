@@ -1,0 +1,17 @@
+'use strict';
+const assert = require('node:assert/strict');
+const U = require('./sensitivity-utils');
+const G = require('./games');
+const F = require('./format');
+const close = (a,b) => assert.ok(Math.abs(a-b) < 1e-9, `${a} != ${b}`);
+const yaw = U.yawFromMeasurement(.3,800,40);
+close(U.cm360(.3,800,yaw),40);
+close(U.yawFromMeasurement(.3,800,20,180),yaw);
+close(U.convert(.3,800,yaw,1600,yaw).raw,.15);
+close(U.convert(.3,800,yaw,800,yaw/2).raw,.6);
+close(U.convert(.3,800,yaw,800,yaw,.07).rounded,.28);
+assert.throws(()=>U.convert(.3,800,yaw,800,yaw,1));
+assert.throws(()=>U.cm360(0,800,yaw));
+assert.equal(U.edpi(.3,800),240);
+assert.equal(G.length,Object.keys(F.presets).length+1);
+console.log('Sensitivity utilities and game presets passed.');

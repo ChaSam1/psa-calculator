@@ -29,3 +29,15 @@ No dependencies are needed to use the website itself. These checks do not establ
 accuracy or verify GitHub Pages deployment.
 
 The persistence browser test emulates the localStorage API across simulated page reloads because the sandbox blocks real-origin navigation. It checks backup downloads and imports, undo, partial Advanced evaluations, and restoring the discomfort stop. Real-origin storage and GitHub Pages should also be checked manually after deployment.
+
+Run `node test-utilities.js`. Verify the game search, converter and result transfer in a normal browser.
+
+Run `node test-research.js`. Check all profile controls, custom weights, budget persistence, CSV download and multi-report analysis in a browser.
+
+Run `node test-increments.js` for optional discrete-grid candidates, recommendations, validation and backup replay. Confirm supported increments manually in your game.
+
+Run `python tests/browser-release-train.py` (with Playwright Chromium) for milestone-specific UI checks. These use inlined assets and simulated localStorage; they do not verify real navigation, hosting, or live persistence.
+
+### Method visualizer checks
+
+Run `node test-visualizer.js` and `CHROMIUM_PATH=/usr/bin/chromium python tests/browser-visualizer.py` (Playwright required). The browser test inlines local files and emulates localStorage; verify real GitHub Pages refresh/resume separately.

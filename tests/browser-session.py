@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 # Inline the page and emulate the storage API across simulated reloads. The
 # sandbox blocks navigation to real origins; this tests the app's save/restore logic.
 html = (root / 'index.html').read_text().replace('<link href="style.css" rel="stylesheet"/>', '<style>' + (root / 'style.css').read_text() + '</style>')
-for name in ['engine.js','format.js','adaptive-engine.js','advanced-scoring.js','advanced-ui.js','adaptive-ui.js','session-store.js','app.js']:
+for name in ['release-version.js','engine.js','games.js','format.js','adaptive-engine.js','advanced-scoring.js','research.js','advanced-ui.js','adaptive-ui.js','session-store.js','game-ui.js','method-visualizer.js','app.js','utility-links.js','result-history.js','result-history-ui.js']:
     html = html.replace(f'<script src="{name}"></script>', '<script>' + (root / name).read_text() + '</script>')
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])

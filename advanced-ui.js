@@ -63,8 +63,24 @@ const AdvancedUI = (() => {
         el('advancedSetup').hidden = !visible;
         // Hidden optional context fields must not block Classic or standard Adaptive.
         for (const id of ['advancedEveryday', 'advancedDpi']) el(id).disabled = !visible;
+        updateWeights();
     }
 
+    function selectedWeights() {
+        const profile = el('advancedProfile').value;
+        if (profile === 'custom' && [el('weightPerformance'), el('weightObjective')].some(field => !field.value || !field.validity.valid)) throw Error('Enter valid percentages between 0 and 100.');
+        return PSAAdvanced.weights(profile === 'custom' ? { performanceWeight: Number(el('weightPerformance').value) / 100, objectiveShare: Number(el('weightObjective').value) / 100 } : PSAAdvanced.PROFILES[profile]);
+    }
+    function updateWeights() {
+        const custom = el('advancedProfile').value === 'custom';
+        el('customWeights').hidden = !custom;
+        for (const id of ['weightPerformance', 'weightObjective']) el(id).disabled = !custom || el('advancedSetup').hidden;
+        try {
+            const w = selectedWeights();
+            const objective = el('advancedObjective').checked ? w.performanceWeight * w.objectiveShare : 0;
+            el('weightSummary').textContent = `Objective ${(100*objective).toFixed(1)}%, perceived ${(100*(w.performanceWeight-objective)).toFixed(1)}%, comfort ${(100*(1-w.performanceWeight)).toFixed(1)}%.`;
+        } catch (e) { el('weightSummary').textContent = e.message; }
+    }
     function readSetup() {
         const objective = el('advancedObjective').checked;
         const scenarios = objective ? [...el('advancedScenarios').children].map(row => ({
@@ -75,6 +91,7 @@ const AdvancedUI = (() => {
             throw Error('Enter a unique name for each objective scenario.');
         }
         return {
+            profile: el('advancedProfile').value, weights: selectedWeights(), budget: el('advancedBudget').value,
             objective,
             scenarios,
             everyday: el('advancedEveryday').value ? Number(el('advancedEveryday').value) : null,
@@ -85,6 +102,10 @@ const AdvancedUI = (() => {
     }
 
     function restoreSetup(setup) {
+        el('advancedProfile').value = setup.profile ?? 'balanced';
+        el('advancedBudget').value = setup.budget ?? 'quick';
+        el('weightPerformance').value = (setup.weights?.performanceWeight ?? .60) * 100;
+        el('weightObjective').value = (setup.weights?.objectiveShare ?? .70) * 100;
         el('advancedObjective').checked = setup.objective;
         el('advancedScenarioSetup').hidden = !setup.objective;
         el('advancedEveryday').value = setup.everyday ?? '';
@@ -97,6 +118,7 @@ const AdvancedUI = (() => {
             row.querySelector('.scenarioKind').value = scenario.kind;
         }
         if (!setup.scenarios.length) addScenario();
+        updateWeights();
     }
 
     function clearPair() {
@@ -204,7 +226,8 @@ const AdvancedUI = (() => {
     }
 
     el('advancedAddScenario').onclick = addScenario;
-    el('advancedObjective').onchange = () => { el('advancedScenarioSetup').hidden = !el('advancedObjective').checked; };
+    el('advancedObjective').onchange = () => { el('advancedScenarioSetup').hidden = !el('advancedObjective').checked; updateWeights(); };
+    for (const id of ['advancedProfile','weightPerformance','weightObjective']) el(id).addEventListener('input', updateWeights);
     el('advancedUnsure').onclick = () => AdaptiveUI.unsureAdvanced();
     el('advancedDiscomfort').onclick = () => AdaptiveUI.stopDiscomfort();
     addScenario();

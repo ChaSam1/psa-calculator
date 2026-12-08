@@ -1,0 +1,15 @@
+Adaptive engine tests passed: 22392 search transitions, 13061 terminal transitions, plus validation, expansion, serialization and scale tests.
+Advanced scoring tests passed: symmetry, normalization, uncertainty, validation and reversed-order engine integration.
+Bayesian likelihood, replay, precision, expansion, validation, uncertainty and discomfort tests passed.
+Optional discrete increment and backup replay tests passed.
+Precision profile tests passed.
+Research exports, budgets and profile scoring passed.
+Session tests passed: Classic replay, 100 adaptive backup replays, invalid state and incompatible backup rejection.
+Simulation parity passed: 24000 sessions matched recommendations, comparison counts, expansion and recovery flags.
+Sensitivity utilities and game presets passed.
+Visualizer state, scoring, log scale and replay tests passed.
+All engine tests passed (including all 128 Classic paths).
+All formatting tests passed.
+Browser visualizer checks passed: v1.3
+
+Fresh consolidated build: browser-smoke.py, browser-session.py, browser-release-train.py and browser-visualizer.py passed with inlined Chromium assets and emulated storage. Live deployment not tested.

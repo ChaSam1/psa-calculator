@@ -1,23 +1,15 @@
 (function (root, factory) {
-    const api = factory();
+    const api = factory(typeof module === 'object' && module.exports ? require('./games') : root.PSAGames);
     if (typeof module === 'object' && module.exports)
         module.exports = api;
     else
         root.PSAFormat = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (games) {
     'use strict';
 
-    const presets = Object.freeze(Object.fromEntries(Object.entries({
-        valorant: [3, false],
-        overwatch: [2, true],
-        cs2: [3, false],
-        apex: [2, false],
-        siege: [0, false],
-        rivals: [2, false],
-        fortnite: [1, true],
-        cod: [2, false],
-        rematch: [1, false]
-    }).map(([key, [decimals, percent]]) => [key, Object.freeze({ decimals, percent })])));
+    const presets = Object.freeze(Object.fromEntries(games.filter(game => game.id !== 'custom').map(game => [
+        game.id, Object.freeze({ decimals: game.decimals, percent: game.percent })
+    ])));
 
     function numeric(n, settings) {
         return settings.decimals === 'auto' ? Number(n.toPrecision(10)).toString() : n.toFixed(settings.decimals);
