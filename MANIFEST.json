@@ -1,0 +1,123 @@
+{
+    "name": "180\u00b0 PSA Calculator",
+    "version": "1.5 Experimental Consolidated",
+    "release_kind": "Experimental release candidate",
+    "origin": "standalone reconstruction from documented PSA methodology; not an exact merge of inaccessible earlier ZIP archives",
+    "files": [
+        {
+            "path": "CHANGELOG.md",
+            "sha256": "1bf4f35a859af323ea68ce6e78c1d4acae8c260cfcf4f57520d304292f208be1",
+            "bytes": 2322
+        },
+        {
+            "path": "DATA-FORMATS.md",
+            "sha256": "1b2e180b679ec363f2b3178c67e3091f927dc77bded822611e72ee4caf978c29",
+            "bytes": 1492
+        },
+        {
+            "path": "DEPLOYMENT.md",
+            "sha256": "448627740648c57e73df639b22bee99081c4fdac00b9d5d6569bde5d9aff2a19",
+            "bytes": 2139
+        },
+        {
+            "path": "README.md",
+            "sha256": "33fd0301724b37ebf66a7d32e8af3a94c2a6e9cd9a6863c4a0bee48f28a4c475",
+            "bytes": 7304
+        },
+        {
+            "path": "RELEASE-NOTES.md",
+            "sha256": "482b6f029212bbd3ab44bf815eda0bdabf11bcabb224e095144f14d6e3902bb3",
+            "bytes": 1943
+        },
+        {
+            "path": "TEST-RESULTS.txt",
+            "sha256": "821e9aa63799b05078221cc08716da01d978442a182339e1980630a13bafb113",
+            "bytes": 1985
+        },
+        {
+            "path": "TESTING.md",
+            "sha256": "6af3e61a0aa2f46e307113f113c9ec071f22921f4772beb25b1902453f0b7858",
+            "bytes": 3126
+        },
+        {
+            "path": "adaptive-engine.js",
+            "sha256": "1aecbb13d94b0b5079a71846b55bd05727d961b760ca4086f11d05cbe6d1be58",
+            "bytes": 12887
+        },
+        {
+            "path": "advanced-scoring.js",
+            "sha256": "4f87a0b464fd1cb8fdb7e668a5f6aea1b1815b98721174f6b5c821bdca7a3de8",
+            "bytes": 6049
+        },
+        {
+            "path": "app.js",
+            "sha256": "33b2820de051a0b4e84bafbab25a9859c53c7d48d5f68f986bfe777f7952ceb9",
+            "bytes": 44921
+        },
+        {
+            "path": "bayesian-engine.js",
+            "sha256": "7c48a1def711b5818c21c2869ae0c9534d945cc4d78aa44200c3e23b927e4f56",
+            "bytes": 12490
+        },
+        {
+            "path": "classic-engine.js",
+            "sha256": "8ab71415d8d868f44a63a49c7ce84d136b209f7405fb546dbf475d03b6150602",
+            "bytes": 2378
+        },
+        {
+            "path": "games.js",
+            "sha256": "80b1c5e677ebc0bf30a1e7c0e151ef63976c607045c82e0536578dbf6d239d13",
+            "bytes": 3609
+        },
+        {
+            "path": "index.html",
+            "sha256": "c6285ac3c52a9bb293a2dcb344d96a1d090c678b454d81a09807402ddaae6540",
+            "bytes": 19453
+        },
+        {
+            "path": "method-visualizer.js",
+            "sha256": "298acfac574db8d9c7cdb70e0223bca02c12628c5d0122c376748412a5044e9b",
+            "bytes": 10855
+        },
+        {
+            "path": "run-tests.sh",
+            "sha256": "9967adf98008f23104f903cfaa8e69fcdfcd4c78c69b514a49a6a275c5215a68",
+            "bytes": 325
+        },
+        {
+            "path": "session-store.js",
+            "sha256": "dc6114a5bc859ffa9cecf5fb8aaa607e5da369eb68f592080860ad88b0939df7",
+            "bytes": 4452
+        },
+        {
+            "path": "style.css",
+            "sha256": "bdea4c49fbc85471a27458234040183bda6da472db54499cb15a3f4c6a70eb81",
+            "bytes": 10018
+        },
+        {
+            "path": "tests/browser-smoke.py",
+            "sha256": "eaf7aa2b749858395ca3ace574dbd616f08b662ceac5d444e3db23d88490236e",
+            "bytes": 7327
+        },
+        {
+            "path": "tests/engine-tests.js",
+            "sha256": "2bf7f350093dd72098ff3a4c69c78c53ba25f4cfb8dffb0d7258984131a62184",
+            "bytes": 7343
+        },
+        {
+            "path": "tests/synthetic-benchmark-summary.csv",
+            "sha256": "965fa0f04f2d8a973a2361716e874398225bdbf30e15a9dfdae8ef93c96a80b6",
+            "bytes": 521
+        },
+        {
+            "path": "tests/synthetic-benchmark.csv",
+            "sha256": "db6dfff2a65070a28ddf352dc084d798463a4367867fa181c4d1987ac5d22806",
+            "bytes": 90037
+        },
+        {
+            "path": "tests/synthetic-benchmark.js",
+            "sha256": "549ab9e9027d98af561c214a6cde8ba20e6d08c65ed1a9931890fdfbafaf7ab6",
+            "bytes": 3737
+        }
+    ]
+}

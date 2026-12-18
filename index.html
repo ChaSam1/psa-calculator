@@ -1,421 +1,158 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8"/>
-        <meta content="width=device-width,initial-scale=1" name="viewport"/>
-        <title>180° PSA | Sensitivity Calculator</title>
-        <link href="style.css" rel="stylesheet"/>
-    </head>
-    <body>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#112121">
+    <meta name="description" content="180° PSA: four transparent methods to explore mouse sensitivity, from Classic approximation to experimental Bayesian preference learning.">
+    <title>180° PSA · v1.5 Experimental</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="shell">
+        <header class="site-header">
+            <div class="eyebrow">MOUSE SENSITIVITY TOOL <span class="version">V1.5 EXPERIMENTAL · CONSOLIDATED</span></div>
+            <h1>180° PSA<span class="accent">.</span></h1>
+            <p class="tagline">Sensitivities, made easy</p>
+        </header>
         <main>
-            <header>
-                <div class="eyebrow">
-                    MOUSE SENSITIVITY TOOL / V1.3 (BPSA ENGINE PREVIEW)
-                </div>
-                <h1>180° PSA<span>.</span></h1>
-                <p class="sub">Sensitivities, made easy</p>
-            </header>
-
-            <nav aria-label="Tools"><a href="utilities.html">Sensitivity converter and DPI tools</a> · <a href="research.html">Research reports</a></nav>
-            <section class="panel" id="sessionPanel">
-                <h2>Session</h2>
-                <p id="sessionStatus" class="muted" role="status">Progress is saved locally on this device once a test starts.</p>
-                <div class="actions">
-                    <button type="button" id="sessionResume" hidden>Resume saved session</button>
-                    <button type="button" id="sessionDiscard" hidden>Discard saved session</button>
-                    <button type="button" id="sessionDownload" hidden>Download session backup</button>
-                    <button type="button" id="sessionImport">Import session backup</button>
-                    <input type="file" accept=".json,application/json" id="sessionFile" hidden/>
-                </div>
-            </section>
-
-            <section class="panel formatPanel">
-                <h2>Game &amp; display format</h2>
-                <label>Search games <input id="gameSearch" type="search" placeholder="Type a game name" autocomplete="off"/></label>
-                <div class="fields formatFields">
-                    <label>
-                        Game
-                        <select id="game">
-                        </select>
-                    </label>
-                    <label hidden="" id="decimalsField">
-                        Decimal places
-                        <select id="decimals">
-                            <option value="0">0</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option selected="" value="3">3</option>
-                            <option value="4">4</option>
-                            <option value="5">5</option>
-                            <option value="6">6</option>
-                            <option value="7">7</option>
-                            <option value="8">8</option>
-                            <option value="auto">Automatic (up to 10 significant digits)</option>
-                        </select>
-                    </label>
-                    <label hidden="" id="unitField">
-                        Display unit
-                        <select id="unit">
-                            <option value="number">Number</option>
-                            <option value="percent">Percentage (%)</option>
-                        </select>
-                    </label>
-                </div>
-                <p aria-live="polite" class="muted" id="formatExample"></p>
-                <p class="muted">
-                    Display only. Changing this setting does not convert sensitivity between games or
-                    change the internal calculation. Adaptive checks whether displayed values are distinct. Enter percentage values as shown in-game (e.g. 3.05 for
-                    3.05%).
-                </p>
-            </section>
-
-            <section class="panel" id="setup">
-                <h2>01 / Set your baseline</h2>
-                <p>
-                    In your game, find the sensitivity that lets you turn 180° in one comfortable mouse
-                    movement. Keep DPI and other mouse settings unchanged throughout the test.
-                </p>
-                <form id="setupForm">
-                    <div class="fields baselineFields">
-                        <label>
-                            <span id="baseLabel">180° in-game sensitivity</span>
-                            <input id="base" max="1000000000000" min="0.000000000001" placeholder="0.28" required="" step="any" type="number"/>
-                        </label>
-                        <label>
-                            Measured 180° distance in cm (optional)
-                            <input id="distance" max="10000" min="0.01" placeholder="20" step="any" type="number"/>
-                        </label>
-                    </div>
-                    <label>
-                        Calculation mode
+            <section class="panel" aria-labelledby="setupTitle">
+                <div class="heading"><h2 id="setupTitle">Sensitivity assessment</h2><span class="pill">Your data stays on this device</span></div>
+                <p class="muted">Start with the in-game sensitivity that produces one comfortable 180° turn. The algorithms are experimental tools, not scientifically validated optimal-sensitivity finders.</p>
+                <div class="fields three">
+                    <label>Calculation mode
                         <select id="mode">
-                            <option value="classic">Classic 180° PSA (7 comparisons)</option>
-                            <option value="adaptive">Adaptive PSA (Experimental)</option>
-                            <option value="advanced">Advanced Adaptive PSA (Experimental)</option>
+                            <option value="classic">Classic 180° PSA</option>
+                            <option value="adaptive">Adaptive PSA</option>
+                            <option value="advanced">Advanced Adaptive PSA</option>
+                            <option value="bayesian">Bayesian PSA (BPSA Experimental)</option>
                         </select>
                     </label>
-                    <p class="muted" id="modeInfo">The original version of the modified PSA method created by ChaSam, using a 180° baseline instead of the traditional 360° baseline.</p>
-                    <div id="precisionSetup" hidden>
-                        <label>Precision target <select id="precisionProfile"><option value="quick">Quick (10% interval ratio)</option><option value="thorough">Thorough (5% interval ratio)</option><option value="research">Research (2.5% interval ratio)</option></select></label>
-                        <p class="muted">Finer targets may need additional comparisons; they do not guarantee accuracy.</p>
+                    <label>Game
+                        <input id="gameSearch" type="search" placeholder="Filter games" aria-label="Search game presets">
+                        <select id="game" aria-label="Game formatting preset"></select>
+                    </label>
+                    <label>180° starting sensitivity
+                        <input id="initial" type="number" min="0.000000000001" max="1000000000000" step="any" value="0.325">
+                    </label>
+                </div>
+                <p class="helper" id="modeDescription"></p>
+                <details class="options" id="precisionOptions">
+                    <summary>Formatting and optional precision settings</summary>
+                    <div class="fields four">
+                        <label>Display decimals <select id="decimals"><option value="auto">Auto</option></select></label>
+                        <label id="customPercentWrap" hidden class="check"><input id="customPercent" type="checkbox"> Display custom game value as percent</label>
+                        <label>Known game increment <input id="increment" type="number" placeholder="Optional, verified" min="0" step="any"></label>
+                        <label>Everyday sensitivity <input id="everyday" type="number" min="0" step="any" placeholder="Optional"></label>
+                        <label>Mouse DPI <input id="dpi" type="number" min="1" step="1" placeholder="Optional"></label>
                     </div>
-                    <div id="stepSetup" hidden>
-                        <details><summary>Optional in-game increment</summary>
-                            <label>Smallest supported sensitivity step <input id="sensitivityStep" disabled type="number" min="0.000000000001" step="any" placeholder="Leave blank for continuous search"/></label>
-                            <p class="muted">Enter only an increment you have confirmed in the game (for example 0.001). Assumes a positive zero-origin grid. The selected display precision must be able to represent the increment. Leave blank to retain the original continuous search.</p>
-                        </details>
+                    <p class="helper">Presets control display formatting, not verified game limits or conversion ratios. An increment is used only when entered and supported, for Adaptive and BPSA; Classic remains unchanged.</p>
+                </details>
+                <div id="advancedSetup" class="options" hidden>
+                    <div class="heading"><h3>Advanced evaluation</h3><span class="pill">Optional detail</span></div>
+                    <div class="fields three">
+                        <label>Evaluation profile <select id="evaluationProfile"><option value="balanced">Balanced (42 / 18 / 40)</option><option value="performance">Performance-focused (60 / 20 / 20)</option><option value="comfort">Comfort-focused (25 / 15 / 60)</option><option value="custom">Custom weights</option></select></label>
+                        <label>Testing budget <select id="budget"><option value="quick">Quick · 10+4</option><option value="thorough">Thorough · 16+6</option><option value="research">Research · 24+10</option></select></label>
+                        <label>Precision target <select id="precision"><option value="quick">Quick · 10%</option><option value="thorough">Thorough · 5%</option><option value="research">Research · 2.5%</option></select></label>
                     </div>
-                    <div id="advancedSetup" hidden>
-                        <details>
-                            <summary>Optional evaluation profile and testing budget</summary>
-                            <label>Evaluation profile <select id="advancedProfile"><option value="balanced">Balanced (default)</option><option value="performance">Performance-focused</option><option value="comfort">Comfort-focused</option><option value="custom">Custom</option></select></label>
-                            <div id="customWeights" hidden>
-                                <label>Performance weight (%) <input id="weightPerformance" type="number" min="0" max="100" value="60" step="1"/></label>
-                                <label>Objective share of performance (%) <input id="weightObjective" type="number" min="0" max="100" value="70" step="1"/></label>
-                                <p class="muted">Comfort receives the remaining weight. Without objective data all performance weight is subjective.</p>
-                            </div>
-                            <label>Maximum comparison budget <select id="advancedBudget"><option value="quick">Quick (10 + 4)</option><option value="thorough">Thorough (16 + 6)</option><option value="research">Research (24 + 10)</option></select></label>
-                            <p id="weightSummary" class="muted"></p>
-                        </details>
-                        <h3>Advanced testing setup</h3>
-                        <p class="muted">Rate performance and comfort after each comparison. Objective measurements are optional; no aim trainer is required.</p>
-                        <label class="checkLine">
-                            <input type="checkbox" id="advancedObjective"/> Include objective performance measurements
-                        </label>
-                        <div id="advancedScenarioSetup" hidden>
-                            <p class="muted">Choose repeatable scenarios before starting. Record three runs per sensitivity in each scenario using identical tasks and settings.</p>
-                            <div id="advancedScenarios"></div>
-                            <button type="button" id="advancedAddScenario">Add scenario</button>
-                        </div>
-                        <details>
-                            <summary>Optional testing context</summary>
-                            <div class="baselineFields fields">
-                                <label>Everyday sensitivity <input type="number" min="0.000000000001" step="any" id="advancedEveryday"/></label>
-                                <label>Mouse DPI <input type="number" min="1" step="1" id="advancedDpi"/></label>
-                            </div>
-                        </details>
-                        <p class="muted">Game formatting and scenario selection stay fixed during Advanced testing. Choose a supported precision before starting. Your data stays on this device unless you choose to export and share it.</p>
+                    <div id="customWeights" class="fields three" hidden>
+                        <label>Objective % <input id="weightObjective" type="number" min="0" max="100" value="42" step="1"></label>
+                        <label>Perceived performance % <input id="weightPerformance" type="number" min="0" max="100" value="18" step="1"></label>
+                        <label>Comfort % <input id="weightComfort" type="number" min="0" max="100" value="40" step="1"></label>
                     </div>
-                    <button class="primary" type="submit">Start comparison</button>
-                    <p id="error" role="alert"></p>
+                    <label class="check"><input type="checkbox" id="objective"> Include objective measurements (3 runs for each sensitivity and scenario)</label>
+                    <div id="scenarioSetup" hidden>
+                        <div class="heading"><h3>Testing scenarios</h3><button id="addScenario" type="button" class="button secondary small">Add scenario</button></div>
+                        <div id="scenarioRows"></div>
+                        <p class="helper">Use the same scenario and measurement unit for both candidates. Accuracy uses percentage points (0–100).</p>
+                    </div>
+                </div>
+                <div id="bayesianSetup" class="options" hidden>
+                    <div class="fields three">
+                        <label>Testing budget <select id="bayesianBudget"><option value="10">Quick · up to 10</option><option value="20" selected>Thorough · up to 20</option><option value="30">Research · up to 30</option></select></label>
+                        <label>Bayesian evaluation <select id="bayesianEvaluation"><option value="simple">Simple preferences</option><option value="hybrid">Optional hybrid scoring</option></select></label>
+                        <label>Model uncertainty target <select id="bayesianTarget"><option value="0.20">Quick · 20% log-span</option><option value="0.10" selected>Thorough · 10%</option><option value="0.05">Research · 5%</option></select></label>
+                    </div>
+                    <p class="helper">BPSA uses an assumed single-peaked preference model with noise. Its credible intervals reflect the model, not independently calibrated accuracy. Known weaknesses include asymmetric and multimodal preferences.</p>
+                </div>
+                <div class="actions"><button id="start" class="button primary" type="button">Start testing</button><button id="restore" class="button secondary" type="button" hidden>Resume saved session</button><button id="discard" class="button quiet" type="button" hidden>Discard saved session</button></div>
+                <p id="setupError" role="alert" class="error"></p>
+            </section>
+            <section id="testing" class="panel" hidden aria-labelledby="testingTitle">
+                <div class="heading"><h2 id="testingTitle">Compare sensitivities</h2><span id="progress" class="pill"></span></div>
+                <p class="muted" id="testingInstructions">Test both candidates using comparable movements and tasks. Avoid rushing adaptation.</p>
+                <div class="candidate-grid">
+                    <div class="candidate"><span>Test A</span><strong id="candidateA"></strong><button type="button" class="button secondary small copy-candidate" data-side="a">Copy</button></div>
+                    <div class="candidate"><span>Test B</span><strong id="candidateB"></strong><button type="button" class="button secondary small copy-candidate" data-side="b">Copy</button></div>
+                </div>
+                <p class="notice" id="comparisonNotice"></p>
+                <div id="simpleFeedback" class="feedback-grid">
+                    <button type="button" class="button feedback" data-answer="strong-a">Strongly prefer A</button>
+                    <button type="button" class="button feedback" data-answer="strong-b">Strongly prefer B</button>
+                    <button type="button" class="button feedback" data-answer="slight-a">Slightly prefer A</button>
+                    <button type="button" class="button feedback" data-answer="slight-b">Slightly prefer B</button>
+                    <button type="button" class="button secondary" data-answer="equal">Both feel equal</button>
+                    <button type="button" class="button secondary" data-answer="unsure">Unsure / Retest</button>
+                </div>
+                <form id="hybridFeedback" hidden>
+                    <div class="heading"><h3>Evaluation details</h3><span class="pill">1–10 rating scale</span></div>
+                    <div class="fields two">
+                        <fieldset><legend>Test A</legend><label>Performance <input id="aPerformance" type="number" min="1" max="10" step="1" required></label><label>Comfort <input id="aComfort" type="number" min="1" max="10" step="1" required></label><label class="check"><input id="aAdapted" type="checkbox"> Sufficiently adapted</label></fieldset>
+                        <fieldset><legend>Test B</legend><label>Performance <input id="bPerformance" type="number" min="1" max="10" step="1" required></label><label>Comfort <input id="bComfort" type="number" min="1" max="10" step="1" required></label><label class="check"><input id="bAdapted" type="checkbox"> Sufficiently adapted</label></fieldset>
+                    </div>
+                    <div id="objectiveInputs"></div>
+                    <label class="check"><input type="checkbox" id="equivalent"> Both are practically equivalent and similarly comfortable</label>
+                    <div class="actions"><button type="submit" class="button primary">Submit evaluation</button><button type="button" id="hybridUnsure" class="button secondary">Unsure / Retest</button></div>
                 </form>
+                <div class="actions compact"><button type="button" id="undo" class="button secondary">Undo last comparison</button><button type="button" id="finish" class="button secondary">Finish early</button><button type="button" id="discomfort" class="button danger">Stop: physical discomfort</button></div>
+                <p id="testingError" role="alert" class="error"></p>
             </section>
-
-            <section class="panel" hidden="" id="test">
-                <div class="split">
-                    <h2 id="round"></h2>
-                    <span class="tag" id="modeTag"></span>
-                </div>
-                <div class="progress">
-                    <div id="bar">
-                    </div>
-                </div>
-                <p id="testInstructions">
-                    Test both settings using the same aiming tasks, then choose whichever you prefer.
-                    Alternate which one you test first.
-                </p>
-                <div class="choices">
-                    <button class="choice" id="low">
-                        <span>LOWER</span>
-                        <strong id="lowValue"></strong>
-                        <small id="lowCm"></small>
-                    </button>
-                    <div class="center">
-                        <span>BASE</span>
-                        <strong id="midValue"></strong>
-                        <small id="midCm"></small>
-                    </div>
-                    <button class="choice" id="high">
-                        <span>UPPER</span>
-                        <strong id="highValue"></strong>
-                        <small id="highCm"></small>
-                    </button>
-                </div>
-                <p class="muted">Copy a test value into your game before selecting your preference.</p>
-                <p class="warning" hidden="" id="precisionWarning"></p>
-                <p class="warning" hidden="" id="warning"></p>
-                <div class="actions">
-                    <button id="tie">No clear preference</button>
-                    <button id="retest">Retest</button>
-                    <button id="undo">Undo</button>
-                    <button id="restart">Restart</button>
-                </div>
-                <p aria-live="polite" id="status"></p>
+            <section id="transitionPanel" class="panel" hidden>
+                <h2 id="transitionTitle">Search complete</h2><p id="transitionText" class="muted"></p>
+                <div class="actions"><button id="transitionYes" type="button" class="button primary">Continue</button><button id="transitionNo" type="button" class="button secondary">Keep estimate</button></div>
             </section>
-
-            <section class="panel" hidden="" id="result">
-                <div class="eyebrow">
-                    RESULT / ESTIMATE
-                </div>
-                <h2>Recommended sensitivity</h2>
-                <div class="resultValue" id="resultValue">
-                </div>
-                <p id="resultCm"></p>
-                <p id="reason"></p>
-                <p class="warning" hidden="" id="resultPrecisionWarning"></p>
-                <p class="warning" hidden="" id="resultWarning"></p>
-                <h3>Validate your result</h3>
-                <p>
-                    Try the recommendation and its ±5% alternatives in comparable tasks. Use the one that
-                    works best for you over multiple sessions, rather than judging by a single score.
-                </p>
-                <div class="validation" id="validation">
-                </div>
-                <div class="actions">
-                    <button class="primary" id="copy">Copy recommendation</button>
-                    <button id="resultUndo">Undo last choice</button>
-                    <button id="again">Start again</button>
-                </div>
-                <p aria-live="polite" id="copyStatus"></p>
+            <section id="resultPanel" class="panel" hidden>
+                <div class="heading"><h2>Recommendation</h2><span id="resultEvidence" class="pill"></span></div>
+                <strong id="resultValue" class="result-value"></strong>
+                <p id="resultExplanation" class="muted"></p><div id="resultDetails" class="stats"></div>
+                <div id="everydayValidation" class="options" hidden><h3>Optional final real-world comparison</h3><p class="muted">Test your everyday sensitivity against the recommendation under similar conditions. This records your preference without silently rewriting the calculated result.</p><div class="actions"><button type="button" class="button secondary" data-everyday="original">Everyday feels better</button><button type="button" class="button secondary" data-everyday="recommended">Recommendation feels better</button><button type="button" class="button secondary" data-everyday="equal">Both are similar</button></div><p id="everydayStatus" class="helper" role="status"></p></div><div class="actions"><button id="copyResult" type="button" class="button primary">Copy sensitivity</button><button id="saveResult" type="button" class="button secondary">Save completed result</button><button id="exportResearch" type="button" class="button secondary">Export research JSON</button><button id="exportCsv" type="button" class="button secondary">Export CSV</button></div>
             </section>
-
-            <section class="panel" hidden="" id="historyPanel">
-                <h2>Comparison history</h2>
-                <div class="tableWrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Round</th>
-                                <th>Lower</th>
-                                <th>Base</th>
-                                <th>Upper</th>
-                                <th>Preference</th>
-                                <th>Next base</th>
-                            </tr>
-                        </thead>
-                        <tbody id="history">
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <section class="panel" hidden id="adaptivePanel">
-                <div class="split">
-                    <h2 id="adaptiveTitle">Adaptive PSA</h2>
-                    <span class="tag">EXPERIMENTAL</span>
-                </div>
-                <p class="muted" id="adaptiveCount"></p>
-                <div class="progress" role="progressbar" aria-label="Comparison budget" aria-valuemin="0" id="adaptiveProgress">
-                    <div id="adaptiveBar"></div>
-                </div>
-
-                <div hidden id="adaptiveComparison">
-                    <p id="adaptiveInstructions"></p>
-                    <div class="adaptivePair">
-                        <div class="center">
-                            <span>TEST A</span>
-                            <strong id="adaptiveA"></strong>
-                            <small id="adaptiveACm"></small>
-                        </div>
-                        <div class="center">
-                            <span>TEST B</span>
-                            <strong id="adaptiveB"></strong>
-                            <small id="adaptiveBCm"></small>
-                        </div>
-                    </div>
-                    <p class="warning" hidden id="adaptivePrecision"></p>
-                    <div id="standardPreferences">
-                        <h3>Which sensitivity worked better overall?</h3>
-                        <div class="adaptivePreferences">
-                            <button data-preference="strong-a">Strongly prefer A</button>
-                            <button data-preference="strong-b">Strongly prefer B</button>
-                            <button data-preference="slight-a">Slightly prefer A</button>
-                            <button data-preference="slight-b">Slightly prefer B</button>
-                            <button data-preference="equal">Both feel equally good</button>
-                            <button data-preference="unsure">Unsure / Retest</button>
-                        </div>
-                        <p class="muted">Choose Unsure if you are still adjusting or cannot judge fairly. It counts as an attempt. You can also keep testing before answering.</p>
-                    </div>
-                    <div id="advancedEvaluation" hidden>
-                        <form id="advancedForm">
-                            <h3>Evaluate both sensitivities</h3>
-                            <p class="muted">Rate typical performance (precision, speed and control) and physical comfort from 1 (very poor) to 10 (excellent). Only submit after testing both candidates.</p>
-                            <div id="advancedRatingFields" class="advancedRatings"></div>
-                            <div id="advancedRunFields"></div>
-                            <label class="checkLine"><input type="checkbox" id="advancedEquivalent"/> Both sensitivities performed equally well and felt equally comfortable.</label>
-                            <p class="muted">An equal overall score is not necessarily evidence of equal performance. If you are unsure, keep testing or record an uncertain attempt.</p>
-                            <div class="actions">
-                                <button type="submit" class="primary" id="advancedSubmit">Submit evaluation</button>
-                                <button type="button" id="advancedUnsure">Unsure / Retest</button>
-                                <button type="button" id="advancedDiscomfort">Stop: physical discomfort</button>
-                            </div>
-                            <p role="alert" id="advancedError"></p>
-                        </form>
-                    </div>
-                    <p class="muted" hidden id="adaptiveFormatLock">Formatting is locked during confirmation so you test the same displayed values.</p>
-                    <button id="adaptiveStop">Finish early</button>
-                </div>
-
-                <div hidden id="adaptiveExpansion">
-                    <h3>Expand the search?</h3>
-                    <p id="adaptiveExpansionText"></p>
-                    <div class="actions">
-                        <button class="primary" id="adaptiveApprove">Test expanded sensitivity</button>
-                        <button id="adaptiveDecline">Keep original boundaries</button>
-                    </div>
-                </div>
-
-                <div hidden id="adaptiveResult">
-                    <h3 id="adaptiveResultTitle">Recommended sensitivity</h3>
-                    <div class="resultValue" id="adaptiveResultValue"></div>
-                    <p id="adaptiveResultCm"></p>
-                    <p id="adaptiveReason"></p>
-                    <p class="warning" hidden id="adaptiveResultWarning"></p>
-                    <p class="muted" id="adaptiveEvidence"></p>
-                    <div id="adaptiveSummary" class="muted" aria-live="polite"></div>
-                    <div class="actions">
-                        <button class="primary" id="adaptiveCopy">Copy recommendation</button>
-                        <button id="adaptiveValidate">Validate result (optional)</button>
-                        <button id="adaptiveKeep">Keep estimate</button>
-                    </div>
-                </div>
-
-                <div class="actions adaptiveActions">
-                    <button id="adaptiveUndo">Undo</button>
-                    <button id="adaptiveRestart">Restart</button>
-                    <button id="advancedExport" hidden>Export session (JSON)</button>
-                    <button id="advancedCSV" hidden>Export comparisons (CSV)</button>
-                </div>
-                <p aria-live="polite" id="adaptiveStatus"></p>
-                <details hidden id="adaptiveHistoryPanel">
-                    <summary>Comparison history</summary>
-                    <div class="tableWrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Event</th>
-                                    <th>Phase</th>
-                                    <th>Test A</th>
-                                    <th>Test B</th>
-                                    <th>Preference</th>
-                                    <th>Outcome</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adaptiveHistory"></tbody>
-                        </table>
-                    </div>
-                </details>
-            </section>
-
-            <section class="panel guide">
-                <h2>How it works</h2>
-                <details open="">
-                    <summary>Quick tutorial</summary>
-                    <p>
-                        Use a comfortable 180° turn to find your baseline. Test lower and higher settings
-                        in the same tasks (tracking, target switching, flicks or movement as relevant).
-                        Choose the setting you prefer based on performance, control and comfort. In Adaptive,
-                        test A before B, give both equal practice time, and confirm when asked. If you are
-                        still adjusting, keep testing or select Unsure. Repeat until you receive an estimate,
-                        then optionally validate it in your game.
-                    </p>
-                </details>
-                <details>
-                    <summary>Advanced tutorial &amp; formulas</summary>
-                    <p>
-                        Classic mode compares B(1−s) with B(1+s), where B is the current base and s is
-                        the round's spread: 50%, 50%, 40%, 30%, 20%, 10%, 5%. The next base is the
-                        arithmetic mean of B and the chosen option. After seven choices, the next base is
-                        the estimate. This is a linear iterative approximation with binary preference feedback, not a strict binary search. Values are not rounded between rounds. The selected game format
-                        affects display and copied recommendations only; cm/360 estimates use the
-                        unrounded values.
-                    </p>
-                    <p>
-                        Adaptive PSA uses logarithmic ternary search, comparing two interior settings within a retained interval, initially
-                        0.5 to 2 times the 180° baseline. The first two accepted adjustments and slight
-                        preferences require confirmation in reversed order. Strong later preferences can
-                        narrow the interval directly. Equal and unsure responses do not force a choice.
-                        The search stops at an interval ratio of 1.10, ten attempts, repeated ambiguity,
-                        or an early stop. Optional validation uses up to four more attempts and only
-                        replaces the estimate with a challenger that wins twice. Expansion beyond the
-                        initial boundaries requires approval. These are experimental rules, not universal
-                        limits. If displayed test values coincide or round to zero, Adaptive blocks feedback
-                        until you change to a supported precision or finish the search.
-                    </p>
-                    <p>
-                        Advanced Adaptive PSA uses the same search with detailed ratings. Objective runs are optional.
-                        Each scenario is normalized independently; typical performance uses median scores. The experimental
-                        weights are 42% objective performance, 18% perceived performance and 40% comfort with objective
-                        measurements, or 60% perceived performance and 40% comfort without them. Incomplete adaptation,
-                        inconsistent runs and score drift prompt uncertainty. Strongly conflicting components require confirmation if the weighted score indicates a direction; otherwise the comparison stays uncertain.
-                        Stop if testing causes physical discomfort. Export a JSON research report to share testing data voluntarily. Progress is saved locally after a test starts; download a session backup to resume on another device.
-                    </p>
-                    <p>
-                        When a physical 180° distance D is entered, the estimated cm/360 for candidate S
-                        is 2D × initial sensitivity / S. This assumes linear, proportional sensitivity
-                        and unchanged DPI, input scaling and acceleration settings. The tool does not
-                        automatically convert game-specific numerical settings.
-                    </p>
-                    <p>
-                        Neither algorithm is experimentally validated as a way to find a universal
-                        optimum. Preference, familiarity, fatigue, game settings and test consistency all
-                        influence the result.
-                    </p>
-                </details>
-            </section>
-
-            <details class="panel methodVisualizer" id="methodVisualizer">
-                <summary>Method visualizer</summary>
-                <div id="methodVisualizerContent"></div>
+            <details class="panel viz-panel" id="methodVisualizer">
+                <summary><span>Method visualizer</span><small>Live explanation · actual session state</small></summary>
+                <div id="visualizerBody" class="viz-content"><p class="muted">Start a session to visualize each decision and its mathematical effect.</p></div>
+                <div class="actions"><button id="exportVisualization" class="button secondary small" type="button">Export transparency history (JSON)</button></div>
             </details>
-            <p><a href="methodology-visualizer.html">Explore BPSA methodology (educational example)</a></p>
-            <footer>180° PSA · Experimental, game-independent sensitivity approximation</footer>
+            <section class="panel" id="sessionPanel">
+                <div class="heading"><h2>Session tools</h2><span id="saveStatus" class="pill">Browser-local</span></div>
+                <p class="muted">The current session is saved automatically when your browser permits local storage. You can download a portable backup, import it on another device, or clear saved progress. Research exports are reports, not session backups.</p>
+                <div class="actions"><button type="button" id="downloadBackup" class="button secondary">Download session backup</button><label class="button secondary file-label" role="button" tabindex="0">Import session backup <input id="importBackup" type="file" accept=".json,application/json" hidden></label><button type="button" id="newSession" class="button quiet">Start new session</button></div>
+                <p id="sessionMessage" class="helper" role="status"></p>
+            </section>
+            <section class="panel" id="utilitiesPanel">
+                <div class="heading"><h2>Sensitivity utilities</h2><span class="pill">Independent from PSA search</span></div>
+                <p class="muted">Conversions require actual measured distance or verified yaw constants. Display presets alone cannot establish physical equivalence across games.</p>
+                <div class="fields four"><label>Sensitivity <input id="utilSensitivity" type="number" min="0" step="any" value="0.325"></label><label>DPI <input id="utilDpi" type="number" min="1" step="1" value="800"></label><label>Measured cm per 180° <input id="utilCm180" type="number" min="0" step="any" placeholder="Optional"></label><label>Target DPI <input id="utilTargetDpi" type="number" min="1" step="1" value="800"></label></div>
+                <div class="fields three"><label>Source yaw coefficient <input id="utilSourceYaw" type="number" min="0" step="any" placeholder="Verified value"></label><label>Target yaw coefficient <input id="utilTargetYaw" type="number" min="0" step="any" placeholder="Verified value"></label><label>Target game <select id="targetGame"></select></label></div>
+                <div class="actions"><button id="calculateUtilities" type="button" class="button primary">Calculate utilities</button></div><div id="utilityResults" class="stats" aria-live="polite"></div><div id="utilityVisual" aria-live="polite"></div>
+            </section>
+            <section class="panel" id="researchPanel">
+                <div class="heading"><h2>Research & method comparison</h2><span class="pill">Voluntary, local data</span></div>
+                <p class="muted">Saved completed sessions can be compared locally. Results from different methodologies do not establish that any method is universally superior.</p>
+                <div class="actions"><label class="button secondary file-label" role="button" tabindex="0">Import research reports (JSON) <input id="importResearch" type="file" multiple accept=".json,application/json" hidden></label><button id="clearImportedResearch" type="button" class="button quiet">Clear imported reports</button></div><p id="importResearchStatus" class="helper" role="status"></p><div id="savedResults" class="table-wrap"></div><div id="comparisonChart" class="viz-box" hidden></div><div id="researchSummary" class="stats"></div>
+                <div class="actions"><button id="exportAll" type="button" class="button secondary">Export all results (JSON)</button><button id="exportAllCsv" type="button" class="button secondary">Export all results (CSV)</button><button id="clearResults" type="button" class="button quiet">Clear saved results</button></div>
+            </section>
+            <details class="panel info-panel"><summary>Simple tutorial</summary><div class="readable"><p>Find an in-game sensitivity that permits a comfortable 180° mouse movement. Choose a method, test each candidate with the same aim tasks and comparable time, and report your actual preference. Adapt before deciding. A result is a useful estimate, not a uniquely correct sensitivity.</p><p>Classic uses seven fixed comparison rounds. Adaptive uses logarithmic intervals and confirmation. Advanced evaluates comfort/performance with optional runs. BPSA updates a probability distribution and is experimental.</p></div></details>
+            <details class="panel info-panel"><summary>Advanced tutorial & methodology</summary><div class="readable"><p><strong>Classic:</strong> each round compares <code>base × (1 − spread)</code> and <code>base × (1 + spread)</code>; the new base is the average of the current base and chosen candidate. Spreads: 50%, 50%, 40%, 30%, 20%, 10%, 5%. This is an iterative binary-choice approximation, not a strict binary search.</p><p><strong>Adaptive:</strong> internal search coordinates are <code>ln(sensitivity / baseline)</code>. Ternary candidates split the current log interval into three. Confirmations reverse the A/B display order. The search interval is not a confidence interval. Optional final validation can test nearby challengers.</p><p><strong>Advanced:</strong> normalized subjective and objective differences are weighted with comfort. Stability and adaptation checks can request a retest. A score is a decision aid, not a performance measurement by itself.</p><p><strong>BPSA:</strong> a discretized log-uniform prior is multiplied by a noise-aware preference likelihood and renormalized after each decision. Candidate selection is model-driven. Displayed credible intervals are conditional on unvalidated model assumptions, not calibrated guarantees. A single-peaked model may fail on asymmetric or multiple preferred ranges.</p><p>Comfort and safety take precedence over numerical scores. Stop if a sensitivity causes strain or pain. Record testing conditions and repeat recommendations on another day before treating them as settled.</p></div></details>
         </main>
-        <script src="release-version.js"></script>
-        <script src="engine.js"></script>
-        <script src="games.js"></script>
-        <script src="format.js"></script>
-        <script src="adaptive-engine.js"></script>
-        <script src="advanced-scoring.js"></script>
-        <script src="research.js"></script>
-        <script src="advanced-ui.js"></script>
-        <script src="adaptive-ui.js"></script>
-        <script src="session-store.js"></script>
-        <script src="game-ui.js"></script>
-        <script src="method-visualizer.js"></script>
-        <script src="app.js"></script>
-        <script src="utility-links.js"></script>
-        <script src="result-history.js"></script>
-        <script src="result-history-ui.js"></script>
-    </body>
+        <footer>Original modified 180° PSA method by ChaSam · <span id="footerVersion">v1.5 Experimental</span> · No accounts or automatic uploads</footer>
+    </div>
+    <script src="games.js"></script>
+    <script src="classic-engine.js"></script>
+    <script src="adaptive-engine.js"></script>
+    <script src="advanced-scoring.js"></script>
+    <script src="bayesian-engine.js"></script>
+    <script src="session-store.js"></script>
+    <script src="method-visualizer.js"></script>
+    <script src="app.js"></script>
+</body>
 </html>

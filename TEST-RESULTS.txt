@@ -1,0 +1,30 @@
+PASS Classic fixed seven-round schedule matches original spreadsheet formula
+PASS Adaptive preserves log intervals and confirms early preferences
+PASS Adaptive neutral confirmation does not narrow search
+PASS Adaptive precision profiles and finish early
+PASS Adaptive checkpoint replay and optional increment
+PASS Adaptive randomized noisy feedback transitions do not crash
+PASS Hybrid scoring implements objective, subjective and comfort weighting
+PASS Hybrid ratio, time, accuracy, adaptation and high-variance checks
+PASS BPSA distribution normalization, noise-aware updating, undo replay
+PASS BPSA model convergence, validation, expansion, and increments
+PASS Conversion requires verified coefficient and physically measured scale
+PASS Session backup parsing rejects malformed data
+All 12 consolidated module test groups passed.
+Chromium end-to-end smoke checks passed: four modes, advanced objective scoring, storage restore, visualizers, JSON download, utilities, mobile viewport.
+consistent        classic  mean error=  2.143% comparisons=7
+consistent        adaptive mean error=  2.354% comparisons=10
+consistent        bayesian mean error=  0.706% comparisons=10
+noisy             classic  mean error=  19.84% comparisons=7
+noisy             adaptive mean error= 11.213% comparisons=9.65
+noisy             bayesian mean error=   6.64% comparisons=10
+incorrect-first   classic  mean error=  3.967% comparisons=7
+incorrect-first   adaptive mean error=  2.842% comparisons=10
+incorrect-first   bayesian mean error=  1.135% comparisons=10
+asymmetric        classic  mean error= 11.484% comparisons=7
+asymmetric        adaptive mean error=   4.13% comparisons=9.5
+asymmetric        bayesian mean error=  4.762% comparisons=10
+two-peaks         classic  mean error=  5.435% comparisons=7
+two-peaks         adaptive mean error=  1.813% comparisons=10
+two-peaks         bayesian mean error=  1.089% comparisons=10
+Generated 1440 simulated sessions. These are not real player results.

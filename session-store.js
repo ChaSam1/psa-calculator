@@ -1,66 +1,113 @@
 (function (root, factory) {
-    const api = factory(typeof module === 'object' && module.exports ? require('./games') : root.PSAGames);
+    const api = factory();
     if (typeof module === 'object' && module.exports) module.exports = api;
-    else root.PSASession = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (games) {
+    else root.PSAStore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
-    const KEY = 'psa.session.v1';
-    const VERSION = '1.3-engine-preview';
-    const COMPATIBLE = Object.freeze(["0.7.1-experimental", "0.8-experimental", "0.9-beta-candidate", "1.0-release-candidate", "1.1-experimental", "1.2-methodology-preview", "1.3-engine-preview"]);
-    const MAX_BYTES = 16_000_000;
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const validFormat = f => Array.isArray(f) && f.length === 3 &&
-        games.some(game => game.id === f[0]) &&
-        ['0', '1', '2', '3', '4', '5', '6', '7', '8', 'auto'].includes(f[1]) &&
-        ['number', 'percent'].includes(f[2]);
-    const positive = n => Number.isFinite(n) && n > 0;
-    function validate(payload, classic, adaptive) {
-        const fail = () => { throw Error('Invalid or incompatible saved session.'); };
-        if (!payload || payload.schemaVersion !== 1 || !COMPATIBLE.includes(payload.calculatorVersion) ||
-            !['classic', 'adaptive', 'advanced'].includes(payload.mode) || !validFormat(payload.format) ||
-            (payload.distance !== null && !positive(payload.distance)) || !payload.state) fail();
-        const s = payload.state;
-        if (!positive(s.initial)) fail();
-        if (payload.mode === 'classic') {
-            if (s.mode !== 'classic' || !Array.isArray(s.history) || s.history.length > 7) fail();
-            let replay = classic.create(s.initial, 'classic');
-            for (const row of s.history) replay = classic.choose(replay, row.choice);
-            if (!same(replay, s)) fail();
-            return payload;
+    const VERSION = 1, ACTIVE = 'chasam.psa.v1.5.active', RESULTS = 'chasam.psa.v1.5.results', MAX_BYTES = 1024 * 1024;
+    const clone = x => JSON.parse(JSON.stringify(x));
+    function storage() {
+        try {
+            return typeof localStorage !== 'undefined' ? localStorage : null;
+        } catch {
+            return null;
         }
-        if (s.version !== adaptive.VERSION || !Array.isArray(payload.snapshots) || payload.snapshots.length > 40 ||
-            !Array.isArray(payload.records) || payload.records.length > 40 || typeof payload.stoppedForDiscomfort !== 'boolean') fail();
-        const setup = payload.advanced;
-        if (payload.mode === 'advanced') {
-            if (!setup || (setup.budget !== undefined && !['quick','thorough','research'].includes(setup.budget)) || (setup.profile !== undefined && !['balanced','performance','comfort','custom'].includes(setup.profile)) || (setup.weights !== undefined && (!setup.weights || !['performanceWeight','objectiveShare'].every(key => Number.isFinite(setup.weights[key]) && setup.weights[key] >= 0 && setup.weights[key] <= 1))) || typeof setup.objective !== 'boolean' || !Array.isArray(setup.scenarios) ||
-                setup.scenarios.length > 5 || (setup.objective ? !setup.scenarios.length : setup.scenarios.length) ||
-                setup.scenarios.some(x => typeof x.name !== 'string' || !x.name.trim() || x.name.length > 100 || !['higher', 'lower', 'accuracy'].includes(x.kind)) ||
-                new Set(setup.scenarios.map(x => x.name.trim().toLowerCase())).size !== setup.scenarios.length ||
-                (setup.everyday !== null && !positive(setup.everyday)) || (setup.dpi !== null && !positive(setup.dpi))) fail();
-        } else if (setup !== null || (s.settings?.budget && s.settings.budget !== 'quick')) fail();
-        if (setup && (setup.budget ?? 'quick') !== (s.settings?.budget ?? 'quick')) fail();
-        if (payload.snapshots.some(x => !x || !x.session || !validFormat(x.format) || !Array.isArray(x.records) || x.records.length > 40 || typeof x.stoppedForDiscomfort !== 'boolean')) fail();
-        // Replay each transition, including non-comparison actions, instead of trusting imported engine state.
-        const states = [...payload.snapshots.map(x => x.session), s];
-        const first = states[0];
-        const seed = first.randomize ? Math.imul(4276115653, first.seed - 1013904223) >>> 0 : first.seed;
-        if (!same(adaptive.create(s.initial, { ...first.settings, seed, randomize: first.randomize }), first)) fail();
-        for (let i = 1; i < states.length; i++) {
-            const prev = states[i - 1], next = states[i];
-            const candidates = [];
-            const tryAction = action => { try { candidates.push(action()); } catch {} };
-            for (const response of adaptive.RESPONSES) tryAction(() => adaptive.choose(prev, response));
-            tryAction(() => adaptive.startValidation(prev));
-            for (const approve of [true, false]) tryAction(() => adaptive.respondExpansion(prev, approve));
-            for (const reason of ['player-ended', 'precision-limit']) tryAction(() => adaptive.finish(prev, reason));
-            tryAction(() => adaptive.finish(adaptive.finish(prev))); // discomfort stop
-            if (!candidates.some(candidate => same(candidate, next))) fail();
+    }
+    function validate(snapshot) {
+        if (!snapshot || snapshot.format !== 'psa-session-backup' || snapshot.schema !== VERSION || !snapshot.session || typeof snapshot.session !== 'object') throw Error('Unsupported or invalid session backup.');
+        const session = snapshot.session;
+        if (!['classic', 'adaptive', 'advanced', 'bayesian'].includes(session.mode) || !session.state || typeof session.state !== 'object' || !Number.isFinite(session.state.initial) || session.state.initial <= 0) throw Error('Backup is missing a valid calculation state.');
+        if (!Array.isArray(session.checkpoints) || session.checkpoints.length > 100 || !Array.isArray(session.assessments) || session.assessments.length > 100) throw Error('Backup history is invalid.');
+        const state = session.state;
+        if (!['search', 'preliminary', 'validation', 'expansion-offer', 'done'].includes(state.phase)) throw Error('Backup state is unsupported.');
+        if (!Array.isArray(state.history) || state.history.length > 200) throw Error('Backup contains excessive history.');
+        if (session.mode === 'bayesian' && (!Array.isArray(state.weights) || state.weights.length !== 241 || state.weights.some(x => !Number.isFinite(x) || x < 0) || Math.abs(state.weights.reduce((a, b) => a + b, 0) - 1) > .02)) throw Error('Bayesian posterior is invalid.');
+        // Keep the parser strict and reject any unsafe embedded object keys.
+        const prohibited = /"(?:__proto__|prototype|constructor)"\s*:/;
+        if (prohibited.test(JSON.stringify(snapshot))) throw Error('Backup contains unsupported keys.');
+        return clone(session);
+
+    }
+    function envelope(session) {
+        return {
+            format: 'psa-session-backup',
+            schema: VERSION,
+            createdAt: new Date().toISOString(),
+            session: clone(session)
+        };
+    }
+    function save(session) {
+        const store = storage();
+        if (!store) return false;
+        try {
+            const data = JSON.stringify(envelope(session));
+            if (data.length > MAX_BYTES) return false;
+            store.setItem(ACTIVE, data);
+            return true;
+        } catch {
+            return false;
         }
-        return payload;
     }
-    function parse(text, classic, adaptive) {
-        if (typeof text !== 'string' || text.length > MAX_BYTES) throw Error('Saved session is too large.');
-        return validate(JSON.parse(text), classic, adaptive);
+    function load() {
+        const store = storage();
+        if (!store) return null;
+        try {
+            const data = store.getItem(ACTIVE);
+            if (!data) return null;
+            if (data.length > MAX_BYTES) return null;
+            return validate(JSON.parse(data));
+        } catch {
+            return null;
+        }
     }
-    return Object.freeze({ KEY, VERSION, MAX_BYTES, validate, parse });
+    function clear() {
+        try {
+            storage()?.removeItem(ACTIVE);
+        } catch {
+        }
+    }
+    function parse(text) {
+        if (typeof text !== 'string' || text.length > MAX_BYTES) throw Error('Backup exceeds the supported size.');
+        return validate(JSON.parse(text));
+    }
+    function listResults() {
+        try {
+            const x = JSON.parse(storage()?.getItem(RESULTS) || '[]');
+            return Array.isArray(x) ? x.slice(0, 50) : [];
+        } catch {
+            return [];
+        }
+    }
+    function saveResult(record) {
+        const store = storage();
+        if (!store) return false;
+        const r = [{ ...clone(record), savedAt: new Date().toISOString() }, ...listResults()].slice(0, 30);
+        try {
+            store?.setItem(RESULTS, JSON.stringify(r));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+    function clearResults() {
+        try {
+            storage()?.removeItem(RESULTS);
+        } catch {
+        }
+    }
+    return Object.freeze({
+        VERSION,
+        ACTIVE,
+        RESULTS,
+        MAX_BYTES,
+        validate,
+        envelope,
+        save,
+        load,
+        clear,
+        parse,
+        listResults,
+        saveResult,
+        clearResults
+    });
 });

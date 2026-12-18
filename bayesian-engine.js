@@ -1,193 +1,301 @@
-(function(root, factory) {
+(function (root, factory) {
     const api = factory();
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.PSABayesian = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
-    const VERSION = '1.3-bpsa.1';
-    const CONFIG = Object.freeze({ minimum: .5, maximum: 2, points: 101, candidatePoints: 13, noise: .075, lapse: .06, tie: .025, strong: .10, minSpacing: Math.log(1.035), minEvidence: 5, maxUnsure: 3, expansionFactor: 1.25, expansionAttempts: 4, validationAttempts: 4 });
-    const RESPONSES = Object.freeze(['strong-a','slight-a','equal','slight-b','strong-b','unsure']);
-    const BUDGETS = Object.freeze([7,10,14,20]);
-    const EPS = 1e-12;
-    const clone = value => JSON.parse(JSON.stringify(value));
-    function positive(value) { return Number.isFinite(value) && value > 0; }
-    const logistic = x => 1 / (1 + Math.exp(-x));
-    // Ordinal response probabilities sum to one; a lapse mixture prevents hard exclusions.
-    function likelihood(z, a, b) {
-        const d = Math.abs(a-z) - Math.abs(b-z);
-        const cuts = [-CONFIG.strong,-CONFIG.tie,CONFIG.tie,CONFIG.strong];
-        const cumulative = [0, ...cuts.map(c => logistic((c-d)/CONFIG.noise)), 1];
-        return cumulative.slice(1).map((v,i) => (1-CONFIG.lapse)*(v-cumulative[i])+CONFIG.lapse/5);
+    const VERSION = '1.5-bayesian.1';
+    const N = 241;
+    const RESPONSES = Object.freeze(['strong-a', 'slight-a', 'equal', 'slight-b', 'strong-b', 'unsure']);
+    const copy = x => JSON.parse(JSON.stringify(x));
+    const logistic = x => 1 / (1 + Math.exp(-Math.max(-50, Math.min(50, x))));
+    function prior(n = N) {
+        return Array(n).fill(1 / n);
     }
-    function grid(lower, upper) {
-        return Array.from({length:CONFIG.points}, (_,i) => lower+(upper-lower)*i/(CONFIG.points-1));
+    function create(initial, options = {}) {
+        if (!Number.isFinite(initial) || initial < 1e-12 || initial > 1e12) throw Error('Enter a valid positive starting sensitivity.');
+        const budget = Number(options.budget || 20), target = Number(options.target || .10), increment = Number(options.increment || 0);
+        if (!Number.isInteger(budget) || budget < 6 || budget > 40 || !(target >= .03 && target <= .3) || !Number.isFinite(increment) || increment < 0 || increment > initial) throw Error('Invalid Bayesian testing configuration.');
+        const seed = options.seed ?? Math.floor(Math.random() * 4294967296);
+        if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw Error('Invalid seed.');
+        const s = {
+            version: VERSION,
+            initial,
+            budget,
+            target,
+            increment,
+            seed,
+            randomize: options.randomize !== false,
+            phase: 'search',
+            domainLower: Math.log(.5),
+            domainUpper: Math.log(2),
+            weights: prior(),
+            previousWeights: null,
+            history: [],
+            searchAttempts: 0,
+            validationAttempts: 0,
+            pair: null,
+            recommendation: null,
+            searchReason: null,
+            validationReason: null,
+            expansionOffered: false,
+            expanded: false,
+            validationChoices: [],
+            model: 'single-peak-noise-aware',
+            likelihoodNoise: .10
+        };
+        nextSearch(s);
+        return s;
+
     }
-    function prior(lower, upper) { return grid(lower, upper).map(() => 1/CONFIG.points); }
-    function update(state, a, b, response) {
-        if (response === 'unsure') return;
-        const i=RESPONSES.indexOf(response);
-        const ga=Math.log(a/state.initial), gb=Math.log(b/state.initial);
-        const next=grid(state.lower,state.upper).map((z,j)=>state.weights[j]*likelihood(z,ga,gb)[i]);
-        const sum=next.reduce((x,y)=>x+y,0);
-        state.weights=next.map(w=>w/sum);
+    function grid(s, i) {
+        return s.domainLower + (s.domainUpper - s.domainLower) * i / (s.weights.length - 1);
     }
-    function quantile(state, q) {
-        const points=grid(state.lower,state.upper);
-        let total=0;
-        for(let i=0;i<points.length;i++) { total+=state.weights[i]; if(total>=q) return points[i]; }
-        return points[points.length-1];
+    function actual(s, log) {
+        let value = s.initial * Math.exp(log);
+        if (s.increment > 0) value = Number((Math.round(value / s.increment) * s.increment).toPrecision(14));
+        return value;
     }
-    function round(state, sensitivity) {
-        if(state.increment===null) return Number(sensitivity.toPrecision(10));
-        const index=Math.round(sensitivity/state.increment);
-        const value=index*state.increment;
-        return Number(value.toPrecision(12));
+    function quantileLog(s, q) {
+        let sum = 0;
+        for (let i = 0; i < s.weights.length; i++) {
+            sum += s.weights[i];
+            if (sum >= q) return grid(s, i);
+        }
+        return s.domainUpper;
     }
-    function candidates(state) {
-        const z=Array.from({length:CONFIG.candidatePoints},(_,i)=>state.lower+(state.upper-state.lower)*i/(CONFIG.candidatePoints-1));
-        for(const q of [.05,.10,.25,.50,.75,.90,.95]) z.push(quantile(state,q));
-        const low=state.initial*Math.exp(state.lower), high=state.initial*Math.exp(state.upper);
-        if(state.increment!==null) {
-            const step=state.increment;
-            const lo=Math.max(1,Math.ceil(low/step-1e-10)), hi=Math.floor(high/step+1e-10);
-            if(lo<=hi) {
-                z.push(Math.log(lo*step/state.initial),Math.log(hi*step/state.initial));
-                const mid=Math.round(state.initial*Math.exp(quantile(state,.5))/step);
-                for(const k of [mid-1,mid,mid+1]) if(k>=lo&&k<=hi) z.push(Math.log(k*step/state.initial));
+    function stats(s) {
+        const left = quantileLog(s, .10), median = quantileLog(s, .50), right = quantileLog(s, .90);
+        const peak = s.weights.indexOf(Math.max(...s.weights));
+        return {
+            median: actual(s, median),
+            mode: actual(s, grid(s, peak)),
+            lower: actual(s, left),
+            upper: actual(s, right),
+            logSpan: right - left,
+            edgeMass: s.weights.slice(0, 14).reduce((a, b) => a + b, 0) + s.weights.slice(-14).reduce((a, b) => a + b, 0),
+            medianLog: median,
+            lowerLog: left,
+            upperLog: right
+        };
+    }
+    function setPair(s, first, second, kind) {
+        if (first >= second) throw Error('Candidates must be distinct and ordered.');
+        if (s.increment > 0) {
+            const a = actual(s, first), b = actual(s, second);
+            if (a > 0 && b > 0 && a !== b) {
+                first = Math.log(a / s.initial);
+                second = Math.log(b / s.initial);
             }
         }
-        return [...new Set(z.map(x=>round(state,state.initial*Math.exp(x))).filter(v=>positive(v)&&v>=low*(1-1e-10)&&v<=high*(1+1e-10)))].sort((a,b)=>a-b);
-    }
-    const entropy = weights => -weights.reduce((sum,w)=>sum+(w>0?w*Math.log(w):0),0);
-    function information(state, a, b, points) {
-        const predictive=[0,0,0,0,0]; let expected=0;
-        const ga=Math.log(a/state.initial),gb=Math.log(b/state.initial);
-        for(let i=0;i<points.length;i++) {
-            const l=likelihood(points[i],ga,gb), w=state.weights[i];
-            expected+=w*entropy(l);
-            for(let j=0;j<5;j++) predictive[j]+=w*l[j];
+        let swapped = false;
+        if (s.randomize) {
+            s.seed = (Math.imul(1664525, s.seed) + 1013904223) >>> 0;
+            swapped = s.seed >= 2147483648;
         }
-        return entropy(predictive)-expected;
+        s.pair = {
+            first,
+            second,
+            a: swapped ? second : first,
+            b: swapped ? first : second,
+            kind
+        };
+        return actual(s, first) > 0 && actual(s, second) > 0 && actual(s, first) !== actual(s, second);
+
     }
-    function selectPair(state) {
-        const values=candidates(state), points=grid(state.lower,state.upper);
-        let best=null;
-        for(let i=0;i<values.length;i++) for(let j=i+1;j<values.length;j++) {
-            const a=values[i],b=values[j];
-            if(Math.log(b/a)<CONFIG.minSpacing-EPS && j!==i+1) continue;
-            // Adjacent supported settings may be closer than minimum spacing; do not fabricate a difference.
-            if(Math.log(b/a)<CONFIG.minSpacing-EPS && state.increment===null) continue;
-            const gain=information(state,a,b,points);
-            if(!best || gain>best.gain+EPS) best={a,b,gain};
+    function pair(s) {
+        if (!s.pair) return null;
+        return {
+            a: actual(s, s.pair.a),
+            b: actual(s, s.pair.b),
+            first: actual(s, s.pair.first),
+            second: actual(s, s.pair.second),
+            kind: s.pair.kind,
+            confirmation: false
+        };
+    }
+    function selectCandidates(s) {
+        const st = stats(s);
+        let low = quantileLog(s, .28), high = quantileLog(s, .72);
+        // Preserve a physically meaningful test separation even after model variance shrinks.
+        const mid = st.medianLog, half = Math.max(Math.log(1.07), Math.min(Math.log(1.32), (high - low) / 2));
+        low = Math.max(s.domainLower, Math.min(low, mid - half));
+        high = Math.min(s.domainUpper, Math.max(high, mid + half));
+        if (high - low < Math.log(1.03)) {
+            low = Math.max(s.domainLower, mid - Math.log(1.08));
+            high = Math.min(s.domainUpper, mid + Math.log(1.08));
         }
-        return best;
+        return [low, high];
+
     }
-    function randomOrder(state, a, b) {
-        state.seed=(Math.imul(1664525,state.seed)+1013904223)>>>0;
-        return state.seed>=2147483648 ? {a:b,b:a} : {a,b};
+    function finishSearch(s, reason) {
+        s.searchReason = reason;
+        s.recommendation = stats(s).medianLog;
+        s.phase = 'preliminary';
+        s.pair = null;
     }
-    function evidence(state) { return state.history.filter(r=>r.kind==='search' && r.response!=='unsure').length; }
-    function edge(state) {
-        const n=Math.ceil(CONFIG.points*.15);
-        const mass = arr => arr.reduce((a,b)=>a+b,0);
-        const low=mass(state.weights.slice(0,n)), high=mass(state.weights.slice(-n));
-        return Math.max(low,high)>.35 ? (low>high?-1:1) : 0;
+    function nextSearch(s) {
+        if (s.searchAttempts >= s.budget) return finishSearch(s, 'comparison-limit');
+        if (s.searchAttempts >= 6 && stats(s).logSpan <= Math.log(1 + s.target)) return finishSearch(s, 'model-converged');
+        const [a, b] = selectCandidates(s);
+        if (!setPair(s, a, b, 'search')) return finishSearch(s, 'precision-limit');
+
     }
-    function finishSearch(state, reason) {
-        state.phase='preliminary'; state.reason=reason; state.pair=null;
-        const median=state.initial*Math.exp(quantile(state,.5));
-        const values=candidates(state);
-        state.recommendation=values.length ? values.reduce((a,b)=>Math.abs(Math.log(a/median))<=Math.abs(Math.log(b/median))?a:b) : null;
-        // No recommendation if the session has no informative observations.
-        if(!evidence(state)) state.recommendation=null;
+    function likelihood(response, probB) {
+        const floor = .085;
+        const p = floor + (1 - 2 * floor) * probB;
+        switch (response) {
+            case 'strong-a': return (1 - p) ** 1.3;
+            case 'slight-a': return (1 - p) ** .55;
+            case 'strong-b': return p ** 1.3;
+            case 'slight-b': return p ** .55;
+            case 'equal': return .15 + .85 * 4 * p * (1 - p);
+            default: return 1;
+        }
+
     }
-    function next(state) {
-        if(state.attempts>=state.limit) return finishSearch(state,'comparison-limit');
-        if(state.unsure>=CONFIG.maxUnsure) return finishSearch(state,'repeated-uncertainty');
-        if(evidence(state)>=CONFIG.minEvidence && quantile(state,.9)-quantile(state,.1)<=Math.log(state.target)) return finishSearch(state,'model-width-target');
-        const p=selectPair(state);
-        if(!p) return finishSearch(state,'precision-limit');
-        state.pair={...randomOrder(state,p.a,p.b),kind:'search',gain:p.gain};
+    function apply(s, p, response) {
+        s.previousWeights = [...s.weights];
+        if (response === 'unsure') return;
+        const scores = s.weights.map((w, i) => {
+            const optimum = grid(s, i), ua = -(((p.a - optimum) / .28) ** 2), ub = -(((p.b - optimum) / .28) ** 2);
+            const preference = logistic((ub - ua) / .65);
+            return Math.max(1e-100, w) * likelihood(response, preference);
+
+        });
+        const sum = scores.reduce((a, b) => a + b, 0);
+        if (!Number.isFinite(sum) || sum <= 0) throw Error('Posterior normalization failed.');
+        // Small mixing prevents model overconfidence after one odd or biased sequence.
+        const mix = .003;
+        s.weights = scores.map(x => (1 - mix) * x / sum + mix / scores.length);
+
     }
-    function create(initial, options={}) {
-        if(!positive(initial)||initial<1e-12||initial>1e12) throw Error('Enter a positive baseline within supported numerical limits.');
-        const budget=options.budget??10, target=options.target??1.10, increment=options.increment??null;
-        const seed=options.seed??Math.floor(Math.random()*4294967296);
-        if(!BUDGETS.includes(budget)||![1.10,1.05,1.025].includes(target)||!(increment===null||positive(increment))||!Number.isInteger(seed)||seed<0||seed>4294967295) throw Error('Invalid Bayesian settings.');
-        if(increment!==null && (initial/increment>1e12 || initial/increment<1e-6)) throw Error('Unsupported baseline / increment ratio.');
-        const lower=Math.log(CONFIG.minimum),upper=Math.log(CONFIG.maximum);
-        const s={version:VERSION,initial,initialSeed:seed,seed,budget,limit:budget,target,increment,lower,upper,weights:prior(lower,upper),phase:'search',reason:null,attempts:0,unsure:0,history:[],pair:null,recommendation:null,expanded:false,validated:false,validationCount:0,validationQueue:[],pending:null};
-        next(s); return s;
+    function choose(previous, response) {
+        if (!previous.pair || !['search', 'validation'].includes(previous.phase) || !RESPONSES.includes(response)) throw Error('Invalid Bayesian comparison.');
+        const s = copy(previous), p = s.pair, before = stats(s);
+        apply(s, p, response);
+        if (p.kind === 'search') s.searchAttempts++;
+        else s.validationAttempts++;
+        const after = stats(s);
+        s.history.push({
+            phase: p.kind,
+            a: actual(s, p.a),
+            b: actual(s, p.b),
+            response,
+            medianBefore: before.median,
+            medianAfter: after.median,
+            intervalBefore: [before.lower, before.upper],
+            intervalAfter: [after.lower, after.upper],
+            outcome: response === 'unsure' ? 'no-evidence' : response === 'equal' ? 'equivalence-evidence' : 'posterior-updated'
+        });
+        if (p.kind === 'search') nextSearch(s);
+        else {
+            if (s.validationChoices.length) {
+                const challenge = s.validationChoices.shift();
+                const center = stats(s).medianLog;
+                if (Math.abs(center - challenge) < 1e-8 || !setPair(s, Math.min(center, challenge), Math.max(center, challenge), 'validation')) finishValidation(s, 'precision-limit');
+
+            } else finishValidation(s, 'model-validated');
+
+        }
+        return s;
+
     }
-    function expansionOffer(state) {
-        if(state.phase!=='preliminary'||state.expanded||!state.recommendation||state.reason==='precision-limit') return null;
-        const direction=edge(state); if(!direction) return null;
-        return {direction,boundary:state.initial*Math.exp(direction<0?state.lower:state.upper),candidate:state.initial*Math.exp(direction<0?state.lower-Math.log(CONFIG.expansionFactor):state.upper+Math.log(CONFIG.expansionFactor))};
-    }
-    function expand(previous) {
-        const offer=expansionOffer(previous); if(!offer) throw Error('Expansion not available.');
-        const s=clone(previous); const direction=offer.direction;
-        s.history.push({kind:'expansion',direction});
-        if(direction<0) s.lower-=Math.log(CONFIG.expansionFactor); else s.upper+=Math.log(CONFIG.expansionFactor);
-        s.weights=prior(s.lower,s.upper);
-        for(const r of s.history) if(r.kind==='search') update(s,r.a,r.b,r.response);
-        s.expanded=true;s.limit+=CONFIG.expansionAttempts;s.unsure=0;s.phase='search';s.reason=null;s.recommendation=null;next(s);return s;
-    }
-    function nextValidation(s) {
-        s.pending=null;
-        if(s.validationCount>=CONFIG.validationAttempts || !s.validationQueue.length) {s.phase='done';s.pair=null;return;}
-        const candidate=s.validationQueue.shift();
-        if(candidate===s.recommendation) return nextValidation(s);
-        s.pair={...randomOrder(s,s.recommendation,candidate),kind:'validation',incumbent:s.recommendation,challenger:candidate,confirmation:false};
+    function finishValidation(s, reason) {
+        s.phase = 'done';
+        s.validationReason = reason;
+        s.pair = null;
+        s.recommendation = stats(s).medianLog;
     }
     function startValidation(previous) {
-        if(previous.phase!=='preliminary'||!positive(previous.recommendation)) throw Error('No preliminary recommendation to validate.');
-        const s=clone(previous), low=s.initial*Math.exp(s.lower), high=s.initial*Math.exp(s.upper), r=s.recommendation;
-        s.phase='validation';
-        const alternatives=[round(s,r/1.10),round(s,r*1.10)].filter(v=>positive(v)&&v>=low*(1-1e-10)&&v<=high*(1+1e-10)&&v!==r);
-        s.validationQueue=[...new Set(alternatives)];
-        s.history.push({kind:'validation-start'});nextValidation(s);return s;
-    }
-    function choose(previous,response,assessment=null) {
-        if(!RESPONSES.includes(response)||!previous.pair||!['search','validation'].includes(previous.phase)) throw Error('Invalid comparison response.');
-        const s=clone(previous), p=s.pair;
-        s.history.push({kind:p.kind,a:p.a,b:p.b,response,confirmation:!!p.confirmation,...(assessment===null?{}:{assessment:clone(assessment)})});
-        if(p.kind==='search') {
-            s.attempts++; s.unsure=response==='unsure'?s.unsure+1:0;
-            update(s,p.a,p.b,response);next(s);return s;
+        if (previous.phase !== 'preliminary') throw Error('Finish Bayesian search first.');
+        const s = copy(previous), m = stats(s).medianLog;
+        const a = Math.max(s.domainLower, m - Math.log(1.10)), b = Math.min(s.domainUpper, m + Math.log(1.10));
+        s.phase = 'validation';
+        s.validationChoices = [b];
+        if (Math.abs(m - a) < 1e-8 || !setPair(s, Math.min(m, a), Math.max(m, a), 'validation')) {
+            const challenger = s.validationChoices.shift();
+            if (Math.abs(m - challenger) < 1e-8 || !setPair(s, Math.min(m, challenger), Math.max(m, challenger), 'validation')) finishValidation(s, 'precision-limit');
+
         }
-        s.validationCount++;
-        const winner=response.endsWith('-a')?p.a:response.endsWith('-b')?p.b:null;
-        if(winner===p.challenger && p.confirmation && s.pending===p.challenger) {s.recommendation=p.challenger;s.validated=true;nextValidation(s);}
-        else if(winner===p.challenger && !p.confirmation && s.validationCount<CONFIG.validationAttempts) {s.pending=p.challenger;s.pair={...p,a:p.b,b:p.a,confirmation:true};}
-        else { if(winner===p.incumbent) s.validated=true; nextValidation(s); }
         return s;
+
     }
-    function finish(previous, discomfort=false) {
-        const s=clone(previous);
-        if(s.phase==='search') finishSearch(s,'player-ended');
-        else if(['preliminary','validation'].includes(s.phase)) {s.phase='done';s.pair=null;s.pending=null;}
-        else throw Error('Session already finished.');
-        s.history.push({kind:'finish',discomfort:!!discomfort});
-        if(discomfort) {s.phase='done';s.recommendation=null;s.reason='physical-discomfort';s.pair=null;s.pending=null;}
+    function expansionOffer(s) {
+        if (s.phase !== 'preliminary' || s.expansionOffered) return null;
+        const st = stats(s);
+        if (s.searchAttempts < 6 || st.edgeMass < .25) return null;
+        const distance = Math.min(st.medianLog - s.domainLower, s.domainUpper - st.medianLog);
+        const direction = st.medianLog - s.domainLower < s.domainUpper - st.medianLog ? -1 : 1;
+        return { direction, boundary: actual(s, direction === 1 ? s.domainUpper : s.domainLower), candidate: actual(s, (direction === 1 ? s.domainUpper : s.domainLower) + direction * Math.log(1.25)) };
+
+    }
+    function expand(previous, approve) {
+        if (previous.phase !== 'preliminary') throw Error('Expansion requires a preliminary result.');
+        const s = copy(previous), offer = expansionOffer(s);
+        if (!offer) throw Error('No boundary expansion offer.');
+        s.expansionOffered = true;
+        s.history.push({ phase: 'expansion-decision', approved: !!approve });
+        if (!approve) return s;
+        const oldWeights = [...s.weights], lo = s.domainLower, hi = s.domainUpper;
+        if (offer.direction === 1) s.domainUpper += Math.log(1.25);
+        else s.domainLower -= Math.log(1.25);
+        const width = hi - lo;
+        s.weights = oldWeights.map((_, i) => {
+            const x = grid(s, i);
+            const idx = (x - lo) / width * (N - 1);
+            if (idx < 0 || idx > N - 1) return .00001;
+            const l = Math.floor(idx), r = Math.min(N - 1, l + 1), t = idx - l;
+            return oldWeights[l] * (1 - t) + oldWeights[r] * t;
+        });
+        const sum = s.weights.reduce((a, b) => a + b, 0);
+        s.weights = s.weights.map(x => x / sum);
+        s.expanded = true;
+        s.phase = 'search';
+        s.searchReason = null;
+        s.recommendation = null;
+        s.budget = Math.min(40, s.budget + 4);
+        nextSearch(s);
+        return s;
+
+    }
+    function finish(previous, reason = 'player-ended') {
+        const s = copy(previous);
+        if (s.phase === 'search') finishSearch(s, reason);
+        else if (s.phase === 'preliminary' || s.phase === 'validation') finishValidation(s, reason);
         return s;
     }
     function result(s) {
-        const physical=x=>s.initial*Math.exp(x);
-        return {recommendation:s.recommendation,median:physical(quantile(s,.5)),interval:[physical(quantile(s,.1)),physical(quantile(s,.9))],domain:[physical(s.lower),physical(s.upper)],attempts:s.attempts,validationCount:s.validationCount,reason:s.reason,expanded:s.expanded,validated:s.validated,evidence:evidence(s)};
+        if (!['done', 'preliminary'].includes(s.phase)) return null;
+        const st = stats(s);
+        return {
+            recommendation: st.median,
+            searchInterval: [st.lower, st.upper],
+            searchReason: s.searchReason,
+            validationReason: s.validationReason,
+            searchAttempts: s.searchAttempts,
+            validationAttempts: s.validationAttempts,
+            evidence: 'model-based-estimate',
+            credibleLevel: 0.8,
+            model: 'single-peak-unvalidated',
+            expanded: s.expanded,
+            modelIntervalNote: 'This model-based interval is not calibrated to human accuracy.'
+        };
     }
-    function distribution(s) {return grid(s.lower,s.upper).map((x,i)=>({sensitivity:s.initial*Math.exp(x),weight:s.weights[i]}));}
-    function restore(saved) {
-        if(!saved || saved.version!==VERSION || !Array.isArray(saved.history) || saved.history.length>40) throw Error('Invalid BPSA backup.');
-        let s=create(saved.initial,{seed:saved.initialSeed,budget:saved.budget,target:saved.target,increment:saved.increment});
-        for(const r of saved.history) {
-            if(r.kind==='expansion') s=expand(s);
-            else if(r.kind==='validation-start') s=startValidation(s);
-            else if(r.kind==='finish') s=finish(s,r.discomfort);
-            else {if(s.pair?.a!==r.a||s.pair?.b!==r.b) throw Error('Backup comparison does not match replay.');s=choose(s,r.response,r.assessment??null);}
-        }
-        if(JSON.stringify(s)!==JSON.stringify(saved)) throw Error('Backup state does not match replay.');
-        return s;
-    }
-    return Object.freeze({VERSION,CONFIG,RESPONSES,BUDGETS,create,choose,finish,expand,expansionOffer,startValidation,result,distribution,likelihood,restore});
+    return Object.freeze({
+        VERSION,
+        N,
+        RESPONSES,
+        create,
+        pair,
+        choose,
+        stats,
+        grid,
+        actual,
+        startValidation,
+        expansionOffer,
+        expand,
+        finish,
+        result
+    });
 });

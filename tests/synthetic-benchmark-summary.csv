@@ -1,0 +1,16 @@
+profile,mode,n,mean_error_percent,mean_comparisons
+consistent,classic,96,2.143,7
+consistent,adaptive,96,2.354,10
+consistent,bayesian,96,0.706,10
+noisy,classic,96,19.84,7
+noisy,adaptive,96,11.213,9.65
+noisy,bayesian,96,6.64,10
+incorrect-first,classic,96,3.967,7
+incorrect-first,adaptive,96,2.842,10
+incorrect-first,bayesian,96,1.135,10
+asymmetric,classic,96,11.484,7
+asymmetric,adaptive,96,4.13,9.5
+asymmetric,bayesian,96,4.762,10
+two-peaks,classic,96,5.435,7
+two-peaks,adaptive,96,1.813,10
+two-peaks,bayesian,96,1.089,10
