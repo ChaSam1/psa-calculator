@@ -1,7 +1,7 @@
 (function () {
     'use strict';
     const $ = id => document.getElementById(id);
-    const APP_VERSION = '1.5-experimental-consolidated.1';
+    const APP_VERSION = '1.5.1-experimental';
     const E = {
         classic: PSAClassic,
         adaptive: PSAAdaptive,
@@ -170,7 +170,7 @@
             const settings = settingsFromForm(), name = mode();
             let state;
             if (name === 'classic') state = PSAClassic.create(settings.initial);
-            else if (name === 'bayesian') state = PSABayesian.create(settings.initial, { budget: settings.bayesianBudget, target: settings.bayesianTarget, increment: settings.increment });
+            else if (name === 'bayesian') state = PSABayesian.create(settings.initial, { budget: settings.bayesianBudget, target: settings.bayesianTarget, increment: settings.increment, decimals: settings.decimals });
             else {
                 const limits = { quick: [10, 4, 1.10], thorough: [16, 6, 1.05], research: [24, 10, 1.025] };
                 const c = name === 'advanced' ? limits[settings.budget] : [10, 4, 1.10];
@@ -219,6 +219,7 @@
         if (!session || !engine().pair(session.state)) return;
         const p = engine().pair(session.state);
         if (!p) return;
+        if (session.mode === 'bayesian' && p.retest) $('comparisonNotice').textContent = 'Limited retest: these values are close to an earlier comparison. Choose equal or unsure if appropriate.';
         const issue = PSAGames.visiblePair(p.a, p.b, { decimals: session.settings.decimals, increment: session.settings.increment }).issue;
         if (issue) {
             report('testingError', issue + ' Finish at the supported precision limit.');
@@ -366,16 +367,29 @@
     function stat(label, value) {
         return `<div class="stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
     }
+    const searchReasons = {
+        'diminishing-returns': 'Similar feel; diminishing returns',
+        'repeated-uncertainty': 'Repeated uncertainty; limited evidence',
+        'no-distinct-pairs': 'No meaningfully different test pairs remain',
+        'comparison-limit': 'Comparison budget reached',
+        'model-converged': 'Model interval target reached',
+        'precision-limit': 'Available numerical precision reached',
+        'player-ended': 'Finished by player'
+    };
     function renderResult() {
         const result = resultObject(), show = !!result && !session.discomfort && ['preliminary', 'done'].includes(session.state.phase);
         $('resultPanel').hidden = !show;
         if (!show) return;
         $('resultValue').textContent = display(result.recommendation);
+        PSAA11y.resetCopy();
         const kind = result.evidence === 'confirmed-challenger' ? 'Confirmed challenger' : result.evidence === 'model-based-estimate' ? 'Bayesian model estimate' : result.evidence === 'iterative-estimate' ? 'Seven-round estimate' : 'Interval midpoint estimate';
         $('resultEvidence').textContent = kind;
         const provisional = session.state.phase === 'preliminary';
         $('resultExplanation').textContent = (provisional ? 'Preliminary estimate. You can validate before finishing. ' : '') + (session.mode === 'bayesian' ? 'Bayesian uncertainty is conditional on a single-peaked preference model, not scientifically calibrated.' : session.mode === 'classic' ? 'Classic averages the preferred candidate toward the base for seven rounds.' : 'The search interval is not a statistical confidence interval.') + ' Test your recommendation again in normal gameplay.';
-        const rows = [stat('Search comparisons', result.searchAttempts ?? 0), stat('Validation comparisons', result.validationAttempts ?? 0), stat('Search outcome', result.searchReason || '—')];
+        if (session.mode === 'bayesian' && ['diminishing-returns', 'repeated-uncertainty', 'no-distinct-pairs', 'precision-limit'].includes(result.searchReason)) {
+            $('resultExplanation').textContent += ' Search stopped without meeting the model precision target. Treat this as tentative; no extra confidence is implied.';
+        }
+        const rows = [stat('Search comparisons', result.searchAttempts ?? 0), stat('Validation comparisons', result.validationAttempts ?? 0), stat('Search outcome', searchReasons[result.searchReason] || result.searchReason || '—')];
         if (result.searchInterval) rows.push(stat(session.mode === 'bayesian' ? 'Central 80% model interval' : 'Remaining log search interval', result.searchInterval.map(x => display(x)).join(' – ')));
         if (session.settings.everyday) rows.push(stat('Change from everyday sensitivity', ((result.recommendation / session.settings.everyday - 1) * 100).toFixed(2) + '%'));
         if (session.settings.dpi) rows.push(stat('In-game eDPI', PSAGames.numeric(result.recommendation * session.settings.dpi, 2)));
@@ -426,10 +440,14 @@
         $('testing').hidden = !p;
         $('transitionPanel').hidden = true;
         if (!p) return;
+        if (session.mode === 'bayesian' && s.decimals === undefined) s.decimals = session.settings.decimals;
         $('candidateA').textContent = display(p.a);
         $('candidateB').textContent = display(p.b);
+        $('numberHintA').textContent = rawDisplay(p.a) === rawDisplay(p.b) ? 'Same displayed sensitivity' : p.a < p.b ? 'Lower sensitivity · slower turn' : 'Higher sensitivity · faster turn';
+        $('numberHintB').textContent = rawDisplay(p.a) === rawDisplay(p.b) ? 'Same displayed sensitivity' : p.b < p.a ? 'Lower sensitivity · slower turn' : 'Higher sensitivity · faster turn';
+        PSAA11y.resetCopy();
         $('progress').textContent = session.mode === 'classic' ? `Round ${s.round + 1}/7` : session.mode === 'bayesian' ? `${s.phase === 'validation' ? 'Validation' : 'Search'} ${s.searchAttempts}/${s.budget}` : `${s.phase === 'validation' ? 'Validation' : 'Search'} ${s.searchAttempts}/${s.config.searchLimit} · ${s.validationAttempts}/${s.config.validationLimit} validation`;
-        $('comparisonNotice').textContent = p.confirmation ? 'Confirmation: the same values are shown in reversed A/B order.' : p.kind === 'validation' ? 'Final validation compares the current estimate with a challenger.' : session.mode === 'bayesian' ? 'The next pair is selected using the current probability model.' : '';
+        $('comparisonNotice').textContent = p.confirmation ? 'Confirmation: the same values are shown in reversed A/B order.' : p.kind === 'validation' ? 'Final validation compares the current estimate with a challenger.' : session.mode === 'bayesian' ? 'BPSA uses the current model and recent comparison history. If both feel similar, choose equal; do not force a preference.' : '';
         const issue = PSAGames.visiblePair(p.a, p.b, { decimals: session.settings.decimals, increment: session.settings.increment }).issue;
         if (issue) $('comparisonNotice').textContent = issue + ' Finish early or change the game precision in a new session.';
         const hybrid = session.settings.hybrid;
@@ -467,7 +485,12 @@
             renderTransitions();
             renderResult();
             $('methodVisualizer').hidden = false;
+            const historyOpen = $('visualizerBody').querySelector('.comparison-history')?.open;
             $('visualizerBody').innerHTML = PSAVisual.render(session);
+            if (historyOpen) {
+                const history = $('visualizerBody').querySelector('.comparison-history');
+                if (history) history.open = true;
+            }
             if (!engine().pair(session.state)) $('testing').hidden = true;
 
         } else {
@@ -589,7 +612,7 @@
         const bars = group.map((r, i) => {
             const len = Math.max(3, (r.recommendation / max) * width);
             const label = (METHODS[r.method] || r.method) + ' • ' + (r.savedAt || '').slice(0, 10);
-            return `<text x="10" y="${25 + i * 40}">${escapeHtml(label)}</text><rect x="10" y="${31 + i * 40}" rx="4" height="10" width="${len}" fill="#8be5d0"/><text x="${Math.min(675, len + 14)}" y="${40 + i * 40}">${escapeHtml(PSAVisual.fmt(r.recommendation))}</text>`;
+            return `<text x="10" y="${25 + i * 40}">${escapeHtml(label)}</text><rect x="10" y="${31 + i * 40}" rx="4" height="10" width="${len}" fill="var(--accent)"/><text x="${Math.min(675, len + 14)}" y="${40 + i * 40}">${escapeHtml(PSAVisual.fmt(r.recommendation))}</text>`;
         }).join('');
         container.innerHTML = `<h3>Saved method comparison: ${escapeHtml(PSAGames.get(game).name)}</h3><p class="helper">Only results from the same game are plotted. Differences may reflect player conditions, not merely methodology.</p><svg class="viz-svg" viewBox="0 0 720 ${group.length * 40 + 15}" role="img" aria-label="Comparison of saved sensitivity recommendations">${bars}</svg>`;
     }
@@ -755,12 +778,12 @@
             const b = e.target.closest('.copy-candidate');
             if (b && session) {
                 const p = engine().pair(session.state);
-                if (p) navigator.clipboard?.writeText(rawDisplay(p[b.dataset.side]));
+                if (p) PSAA11y.copy(b, rawDisplay(p[b.dataset.side]));
             }
         });
         $('copyResult').addEventListener('click', () => {
             const r = resultObject();
-            if (r) navigator.clipboard?.writeText(rawDisplay(r.recommendation));
+            if (r) PSAA11y.copy($('copyResult'), rawDisplay(r.recommendation));
         });
         $('saveResult').addEventListener('click', saveCompleted);
         $('everydayValidation').addEventListener('click', e => {

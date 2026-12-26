@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.5.1 Experimental — Accessibility and usability
+
+- Limits nearly identical BPSA probe pairs regardless of A/B order, using displayed precision; limited retests are explicitly labeled.
+- Explores new widths and centers; adds honest early-stop reasons for diminishing returns, uncertainty and lack of distinct pairs.
+- Adds confirmed clipboard status and manual fallback for testing and recommendation copy buttons.
+- Adds four color palettes and independent reading-friendly and number-friendly layouts, saved locally.
+- Charts use palette variables, text labels and dashed/solid prior/current lines.
+- Comparison history collapses separately and scrolls inside its panel.
+- Classic, Adaptive and Advanced calculation engines are unchanged.
+- Requires further real-player and accessibility testing.
+
 ## v1.5 Experimental — Consolidated major update (December 2026)
 
 Combines the previously planned v0.7.1–v1.5 milestones into one standalone application. The original release train is replaced by a single experimental release package.

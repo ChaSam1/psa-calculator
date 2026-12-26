@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#112121">
     <meta name="description" content="180° PSA: four transparent methods to explore mouse sensitivity, from Classic approximation to experimental Bayesian preference learning.">
-    <title>180° PSA · v1.5 Experimental</title>
+    <title>180° PSA · v1.5.1 Experimental</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="shell">
         <header class="site-header">
-            <div class="eyebrow">MOUSE SENSITIVITY TOOL <span class="version">V1.5 EXPERIMENTAL</span></div>
+            <div class="eyebrow">MOUSE SENSITIVITY TOOL <span class="version">V1.5.1 EXPERIMENTAL</span></div>
             <h1>180° PSA<span class="accent">.</span></h1>
             <p class="tagline">Sensitivities, made easy</p>
         </header>
@@ -82,8 +82,8 @@
                 <div class="heading"><h2 id="testingTitle">Compare sensitivities</h2><span id="progress" class="pill"></span></div>
                 <p class="muted" id="testingInstructions">Test both candidates using comparable movements and tasks. Avoid rushing adaptation.</p>
                 <div class="candidate-grid">
-                    <div class="candidate"><span>Test A</span><strong id="candidateA"></strong><button type="button" class="button secondary small copy-candidate" data-side="a">Copy</button></div>
-                    <div class="candidate"><span>Test B</span><strong id="candidateB"></strong><button type="button" class="button secondary small copy-candidate" data-side="b">Copy</button></div>
+                    <div class="candidate"><span>Test A</span><strong id="candidateA"></strong><small id="numberHintA" class="number-hint"></small><button type="button" class="button secondary small copy-candidate" data-side="a" aria-label="Copy Test A sensitivity" aria-describedby="candidateA">Copy</button></div>
+                    <div class="candidate"><span>Test B</span><strong id="candidateB"></strong><small id="numberHintB" class="number-hint"></small><button type="button" class="button secondary small copy-candidate" data-side="b" aria-label="Copy Test B sensitivity" aria-describedby="candidateB">Copy</button></div>
                 </div>
                 <p class="notice" id="comparisonNotice"></p>
                 <div id="simpleFeedback" class="feedback-grid">
@@ -153,6 +153,7 @@
     <script src="bayesian-engine.js"></script>
     <script src="session-store.js"></script>
     <script src="method-visualizer.js"></script>
+    <script src="accessibility.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

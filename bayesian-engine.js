@@ -24,6 +24,7 @@
             budget,
             target,
             increment,
+            decimals: options.decimals === 'auto' || (Number.isInteger(options.decimals) && options.decimals >= 0 && options.decimals <= 12) ? options.decimals : 'auto',
             seed,
             randomize: options.randomize !== false,
             phase: 'search',
@@ -111,10 +112,16 @@
             first: actual(s, s.pair.first),
             second: actual(s, s.pair.second),
             kind: s.pair.kind,
-            confirmation: false
+            confirmation: false,
+            retest: s.pair.kind === 'search' && s.history.slice(-4).some(h => {
+                if (h.phase !== 'search' || !(h.a > 0 && h.b > 0)) return false;
+                const old = [displayed(s, h.a), displayed(s, h.b)].sort((a, b) => a - b);
+                const next = visible(s, s.pair.first, s.pair.second);
+                return usable(old) && next.every((value, i) => Math.abs(Math.log(value / old[i])) <= Math.log(1.025));
+            })
         };
     }
-    function selectCandidates(s) {
+    function originalCandidates(s) {
         const st = stats(s);
         let low = quantileLog(s, .28), high = quantileLog(s, .72);
         // Preserve a physically meaningful test separation even after model variance shrinks.
@@ -128,6 +135,68 @@
         return [low, high];
 
     }
+    // Match the displayed precision and ignore randomized A/B order.
+    function displayed(s, value) {
+        const d = s.decimals;
+        return d === 'auto' || !Number.isInteger(d) || d < 0 || d > 12
+            ? Number(value.toPrecision(10)) : Number(value.toFixed(d));
+    }
+    function visible(s, a, b) {
+        return [displayed(s, actual(s, a)), displayed(s, actual(s, b))].sort((x, y) => x - y);
+    }
+    function usable(values) {
+        return values.every(x => Number.isFinite(x) && x > 0) && values[1] / values[0] >= 1.03;
+    }
+    function selectCandidates(s) {
+        const st = stats(s), mid = st.medianLog;
+        const seen = s.history.filter(h => h.phase === 'search' && h.a > 0 && h.b > 0).slice(-4)
+            .map(h => [displayed(s, h.a), displayed(s, h.b)].sort((a, b) => a - b))
+            .filter(usable);
+        // A small number of retests can help noisy preference judgments. Cap
+        // close matches within a rolling window, rather than force unnecessary
+        // wide exploration after every response.
+        const novel = values => usable(values) && seen.filter(old =>
+            values.every((value, i) => Math.abs(Math.log(value / old[i])) <= Math.log(1.025))).length < 3;
+        const preferred = originalCandidates(s);
+        if (novel(visible(s, ...preferred))) return preferred;
+        // Alternate centers and widths; preference variance is a discrimination
+        // heuristic, not calibrated information gain or real-player accuracy.
+        const candidates = [];
+        const add = (a, b) => {
+            a = Math.max(s.domainLower, Math.min(s.domainUpper, a));
+            b = Math.max(s.domainLower, Math.min(s.domainUpper, b));
+            if (a >= b || !novel(visible(s, a, b))) return;
+            let mean = 0, second = 0;
+            s.weights.forEach((w, i) => {
+                const x = grid(s, i);
+                const p = logistic((((a - x) / .28) ** 2 - ((b - x) / .28) ** 2) / .65);
+                mean += w * p;
+                second += w * p * p;
+            });
+            candidates.push({ a, b, score: (second - mean * mean) / (1 + 30 * (Math.abs(a - preferred[0]) + Math.abs(b - preferred[1]))) });
+        };
+        for (const offset of [0, -.04, .04, -.08, .08, -.14, .14]) {
+            for (const half of [.025, .045, .07, .11, .18, .26]) {
+                add(mid + offset - half, mid + offset + half);
+            }
+        }
+        for (const distance of [.04, .07, .12, .20]) {
+            add(mid - distance, mid);
+            add(mid, mid + distance);
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        return candidates.length ? [candidates[0].a, candidates[0].b] : null;
+    }
+    function diminishingReturns(s) {
+        const recent = s.history.slice(-5);
+        if (recent.length < 5 || !recent.every(h => h.phase === 'search' && h.response === 'equal')) return false;
+        const medians = [recent[0].medianBefore, ...recent.map(h => h.medianAfter)];
+        return medians.every(value => value > 0) && Math.max(...medians) / Math.min(...medians) <= 1.02;
+    }
+    function repeatedUncertainty(s) {
+        const recent = s.history.slice(-3);
+        return recent.length === 3 && recent.every(h => h.phase === 'search' && h.response === 'unsure');
+    }
     function finishSearch(s, reason) {
         s.searchReason = reason;
         s.recommendation = stats(s).medianLog;
@@ -137,8 +206,11 @@
     function nextSearch(s) {
         if (s.searchAttempts >= s.budget) return finishSearch(s, 'comparison-limit');
         if (s.searchAttempts >= 6 && stats(s).logSpan <= Math.log(1 + s.target)) return finishSearch(s, 'model-converged');
-        const [a, b] = selectCandidates(s);
-        if (!setPair(s, a, b, 'search')) return finishSearch(s, 'precision-limit');
+        if (repeatedUncertainty(s)) return finishSearch(s, 'repeated-uncertainty');
+        if (s.searchAttempts >= 6 && diminishingReturns(s)) return finishSearch(s, 'diminishing-returns');
+        const next = selectCandidates(s);
+        if (!next) return finishSearch(s, s.searchAttempts ? 'no-distinct-pairs' : 'precision-limit');
+        if (!setPair(s, next[0], next[1], 'search')) return finishSearch(s, 'precision-limit');
 
     }
     function likelihood(response, probB) {

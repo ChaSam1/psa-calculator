@@ -1,10 +1,18 @@
-# 180° PSA Calculator — v1.5 Experimental Consolidated
+# 180° PSA Calculator — v1.5.1 Experimental
 
 **Sensitivities, made easy**
 
 This is a single, standalone browser application that combines the planned PSA utilities, usability, research and transparency features with **Bayesian PSA (BPSA) as an experimental fourth calculation mode**.
 
 **Important provenance notice:** This v1.5 package was reconstructed as a self-contained application from the documented methodology and project plan. The old release archives and the original GitHub repository source were not accessible while preparing it. Therefore this package has not been proven byte-for-byte compatible with older v0.7–v1.3 source, and old backup schema compatibility is **not** guaranteed. Make a complete backup of the current repository and export any active user sessions before upgrading.
+
+## Accessibility and BPSA improvements
+
+Use **Accessibility and display preferences** near the top of the page. Standard, protanopia, deuteranopia and tritanopia palettes can be combined independently with reading-friendly and number-friendly layouts. Preferences stay on this device. These are optional design aids, not a guarantee that one palette or font works for everyone; they do not modify numerical precision or results.
+
+Copy controls confirm success only after the clipboard operation resolves, with a manual fallback on failure. Comparison history can be expanded independently.
+
+BPSA limits near-identical retests using a rolling window of four prior displayed pairs, regardless of A/B order. It explores other centers and widths when the cap is reached and can stop for diminishing returns or repeated uncertainty. Early stops are not model convergence. The underlying likelihood remains experimental and unvalidated for real-player accuracy.
 
 ## Getting started
 
